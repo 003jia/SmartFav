@@ -1,0 +1,50 @@
+name: Verify extension
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check JavaScript syntax
+        run: find "smartFav智能收藏夹" -name '*.js' -print0 | xargs -0 -n1 node --check
+
+      - name: Run extension regression suite
+        run: node tests/verify-extension.js
+
+      - name: Build verification package
+        id: package
+        shell: bash
+        run: |
+          version="$(node -p "require('./smartFav智能收藏夹/manifest.json').version")"
+          archive="dist/SmartFav-Edge-${version}.zip"
+          mkdir -p dist
+          rm -f "${archive}"
+          (
+            cd "smartFav智能收藏夹"
+            zip -q -r -X "../${archive}" . \
+              -x '*.DS_Store' \
+              -x '__MACOSX*' \
+              -x '*/.DS_Store'
+          )
+          echo "archive=${archive}" >> "${GITHUB_OUTPUT}"
+
+      - name: Verify release package
+        run: |
+          unzip -t "${{ steps.package.outputs.archive }}"
+          node tests/verify-release-package.js "${{ steps.package.outputs.archive }}"
