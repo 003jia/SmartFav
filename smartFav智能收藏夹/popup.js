@@ -2406,9 +2406,16 @@ async function renderFolders(parentId = null) {
   const orderedFavorites = (!searchingAtRoot && parentId)
     ? applyFavoriteOrderById(favorites, parentId, activeFavoriteOrder[parentId])
     : [];
-  const currentFolder = parentId ? SmartFavFolderTree.getFolder(currentFolders, parentId) : null;
-
-  const folderRows = displayFolders.map(({ folder, pathLabel }) => `
+  // 文件夹行和收藏行同构：同一个整行卡片、同一个 24px 图标位、同样的「标题 + 副标题」两行结构。
+  // 区别只在图标是文件夹字形、副标题写条数（跨层搜索时前面再带上完整路径）。
+  const folderRows = displayFolders.map(({ folder, pathLabel }) => {
+    const countLabel = t('folderItemCount', {
+      count: getDescendantFavoriteCount(folder.id, favorites)
+    });
+    const metaLabel = searchingAtRoot && pathLabel !== folder.name
+      ? `${pathLabel} · ${countLabel}`
+      : countLabel;
+    return `
     <button
       class="folder-item"
       type="button"
@@ -2418,14 +2425,19 @@ async function renderFolders(parentId = null) {
       title="${escapeHtml(searchingAtRoot ? pathLabel : t('dragFolderHint'))}"
     >
       ${searchingAtRoot ? '' : '<span class="reorder-grip folder-reorder-grip" aria-hidden="true"></span>'}
-      <span class="folder-name">${escapeHtml(folder.name)}</span>
-      ${searchingAtRoot && pathLabel !== folder.name
-    ? `<span class="folder-path">${escapeHtml(pathLabel)}</span>` : ''}
-      <span class="folder-count">${escapeHtml(t('folderItemCount', {
-    count: getDescendantFavoriteCount(folder.id, favorites)
-  }))}</span>
+      <span class="folder-glyph" aria-hidden="true">
+        <svg viewBox="0 0 20 20">
+          <path d="M2.5 6.5c0-1 .8-1.8 1.8-1.8h3.5c.4 0 .78.16 1.06.44l1 1h5.64c1 0 1.8.8 1.8 1.8v5.2a1.8 1.8 0 0 1-1.8 1.8h-11a1.8 1.8 0 0 1-1.8-1.8v-6.64z"></path>
+        </svg>
+      </span>
+      <span class="folder-info">
+        <span class="folder-name">${escapeHtml(folder.name)}</span>
+        <span class="folder-meta">${escapeHtml(metaLabel)}</span>
+      </span>
+      <span class="folder-enter-hint" aria-hidden="true">›</span>
     </button>
-  `).join('');
+  `;
+  }).join('');
 
   const favoriteRows = orderedFavorites.length
     ? `<div class="favorite-list-rows">${orderedFavorites.map((favorite) => renderFavoriteRow(favorite, {
@@ -2439,14 +2451,9 @@ async function renderFolders(parentId = null) {
     ? `<div class="empty-state">${escapeHtml(t('emptyCategory'))}</div>`
     : '';
 
+  // 进到文件夹里只留面包屑：面包屑末段已经是当前文件夹名，再加一条标题+条数横幅是重复信息。
   elements.foldersList.innerHTML = `
     ${(!searchingAtRoot && parentId) ? renderFolderBreadcrumb(parentId) : ''}
-    ${(!searchingAtRoot && parentId) ? `<div class="category-header">
-      <div class="category-heading">
-        <span class="category-title">${escapeHtml(currentFolder ? currentFolder.name : '')}</span>
-        <span class="category-count">${escapeHtml(t('favoritesCount', { count: orderedFavorites.length }))}</span>
-      </div>
-    </div>` : ''}
     ${folderRows}
     ${favoriteRows}
     ${inlineEmpty}
@@ -2559,8 +2566,6 @@ function clearReorderMarkers(container) {
     .is-drop-after,
     .is-drop-top,
     .is-drop-bottom,
-    .is-drop-left,
-    .is-drop-right,
     .is-dragging
   `)
     .forEach((item) => {
@@ -2569,8 +2574,6 @@ function clearReorderMarkers(container) {
         'is-drop-after',
         'is-drop-top',
         'is-drop-bottom',
-        'is-drop-left',
-        'is-drop-right',
         'is-dragging'
       );
     });
@@ -2581,17 +2584,13 @@ function markReorderTarget(container, target, placement, direction = '') {
     .is-drop-before,
     .is-drop-after,
     .is-drop-top,
-    .is-drop-bottom,
-    .is-drop-left,
-    .is-drop-right
+    .is-drop-bottom
   `).forEach((item) => {
     item.classList.remove(
       'is-drop-before',
       'is-drop-after',
       'is-drop-top',
-      'is-drop-bottom',
-      'is-drop-left',
-      'is-drop-right'
+      'is-drop-bottom'
     );
   });
   target.classList.add(placement === 'after' ? 'is-drop-after' : 'is-drop-before');
@@ -2605,17 +2604,11 @@ function getDropPlacement(event, target) {
 }
 
 function getGridDropDirection(event, target) {
+  // 文件夹行已与收藏行同构（整行单列），落点只看上下半区即可，
+  // 不再用四边最近边——整宽行上左右边几乎总是最近，会误判成横向插入。
   const rect = target.getBoundingClientRect();
-  const relativeX = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
   const relativeY = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
-  const distances = [
-    ['top', relativeY],
-    ['bottom', 1 - relativeY],
-    ['left', relativeX],
-    ['right', 1 - relativeX]
-  ];
-  distances.sort((a, b) => a[1] - b[1]);
-  return distances[0][0];
+  return relativeY < 0.5 ? 'top' : 'bottom';
 }
 
 function getGridDropPlacement(direction) {

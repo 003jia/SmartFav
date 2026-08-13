@@ -428,8 +428,16 @@ function verifyManifestAndLocales() {
   assert.match(popupJs, /SmartFavAIKeywordSuggestions\.buildCategoryProfiles/);
   assert.match(popupJs, /SmartFavAIKeywordSuggestions\.mergeIntoCategoryDraft/);
   assert.match(popupJs, /const metadata = showCategory \? `\$\{category\} · \$\{hostname\}` : hostname/);
-  assert.match(popupJs, /class="category-count"/);
+  // 文件夹行已与收藏行同构：folder-glyph + folder-info(标题 + folder-meta 副标题/条数)。
+  // 旧的 category-header / category-count 横幅已移除，进文件夹后直接列收藏。
+  assert.match(popupJs, /class="folder-glyph"/);
+  assert.match(popupJs, /class="folder-glyph"[\s\S]{0,160}<svg/);
+  assert.match(popupJs, /class="folder-info"/);
+  assert.match(popupJs, /class="folder-meta"/);
   assert.match(popupJs, /class="favorite-list-rows"/);
+  assert.equal((popupHtml.match(/class="home-navigation-icon"/g) || []).length, 2);
+  assert.equal((popupHtml.match(/class="empty-state-icon"/g) || []).length, 5);
+  assert.doesNotMatch(popupHtml, /📭|🔍|🗂️|🗑️/);
   assert.match(popupJs, /const categoryToKeep = activeView === 'favorites' \? activeFavoriteCategory : null/);
   assert.match(
     popupJs,
@@ -515,9 +523,10 @@ function verifyManifestAndLocales() {
   assert.match(popupCss, /\.reorder-grip\s*\{/);
   assert.match(popupCss, /\.folder-item\.is-drop-before,/);
   assert.match(popupCss, /\.folder-item\.is-drop-top::before,/);
-  assert.match(popupCss, /\.folder-item\.is-drop-bottom::after,/);
-  assert.match(popupCss, /\.folder-item\.is-drop-left::before,/);
-  assert.match(popupCss, /\.folder-item\.is-drop-right::after/);
+  assert.match(popupCss, /\.folder-item\.is-drop-bottom::after\s*\{/);
+  // 文件夹行已单列化：左右竖线落点标记不再存在，只保留上/下横线
+  assert.doesNotMatch(popupCss, /\.folder-item\.is-drop-left/);
+  assert.doesNotMatch(popupCss, /\.folder-item\.is-drop-right/);
   assert.doesNotMatch(popupCss, /content:\s*attr\(data-drop-position\)/);
   assert.doesNotMatch(popupJs, /dataset\.dropPosition/);
   assert.match(popupJs, /function getGridDropDirection\(event, target\)/);
@@ -547,9 +556,13 @@ function verifyManifestAndLocales() {
     popupCss,
     /input\[type="checkbox"\]:focus-visible[\s\S]{0,260}box-shadow:\s*inset 0 0 0 2px var\(--focus-ring\);/
   );
-  assert.match(popupCss, /\.category-count\s*\{/);
+  assert.match(popupCss, /\.folder-meta\s*\{/);
+  assert.doesNotMatch(popupCss, /\.category-count\s*\{/);
+  assert.doesNotMatch(popupCss, /\.category-header\s*\{/);
   assert.match(popupCss, /data-custom-background="true"/);
   assert.match(popupCss, /\.home-navigation-item\s*\{[^}]*min-height:\s*54px;/s);
+  assert.match(popupCss, /\.home-navigation-icon svg\s*\{/);
+  assert.match(popupCss, /\.empty-state-icon svg\s*\{/);
   assert.match(popupCss, /--shadow:\s*none/);
   // 纯磨砂亚克力只保留 blur + saturate，不再叠加 brightness、高光或光场素材。
   assert.match(popupCss, /--panel-backdrop-filter:\s*blur\(\d+px\)\s+saturate\(\d+%\)/);
