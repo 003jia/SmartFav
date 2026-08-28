@@ -109,7 +109,7 @@ const exercisedBackgroundMessageTypes = new Set();
 
 function verifyManifestAndLocales() {
   assert.equal(manifest.manifest_version, 3);
-  assert.equal(manifest.version, '1.15.1');
+  assert.equal(manifest.version, '1.15.2');
   assert.ok(
     Array.from(popupHtml.matchAll(/\?v=([^"]+)/g), (match) => match[1])
       .every((version) => version === manifest.version)
@@ -1283,46 +1283,91 @@ function createMockBookmarks() {
   };
 }
 
+// 新布局下受管边界 = 本地绑定（folders[].browserFolderId）∪ 旧 SmartFav 根。
+// 直接调用 browserBookmarks API 时，必须像 service 一样把 createdFolders 回填到
+// 本地 folders 状态，后续调用才能识别受管目录。
+function createFoldersBindingState(initialFolders = []) {
+  return { folders: initialFolders.map((folder) => ({ ...folder })) };
+}
+
+function applyTestFolderBindings(state, createdFolders = []) {
+  (createdFolders || [])
+    .filter((binding) => binding && binding.folderId && binding.browserFolderId)
+    .forEach((binding) => {
+      const local = state.folders.find((folder) => folder.id === binding.folderId);
+      if (local) local.browserFolderId = String(binding.browserFolderId);
+    });
+}
+
+async function writeFavoriteBound(favorite, settings, api, state) {
+  const result = await browserBookmarks.writeFavorite(favorite, settings, api, {
+    folders: state.folders
+  });
+  applyTestFolderBindings(state, result.createdFolders);
+  return result;
+}
+
 async function verifyBookmarkModes() {
   const api = createMockBookmarks();
+  const state = createFoldersBindingState([
+    { id: 'folder-tools', name: 'Tools', parentId: null, order: 0 },
+    { id: 'folder-learning', name: 'Learning', parentId: null, order: 1 }
+  ]);
   const first = {
     title: 'Example page',
     url: 'https://example.com',
-    category: 'Tools'
+    category: 'Tools',
+    folderId: 'folder-tools'
   };
-  const created = await browserBookmarks.writeFavorite(
-    first,
-    { browserBookmarksEnabled: true, bookmarkWriteMode: 'overwrite' },
-    api
-  );
+  const created = await writeFavoriteBound(first, {
+    browserBookmarksEnabled: true,
+    bookmarkWriteMode: 'overwrite'
+  }, api, state);
   assert.equal(created.status, 'created');
-
-  const updated = await browserBookmarks.writeFavorite(
-    { ...first, title: 'Updated page', category: 'Learning' },
-    { browserBookmarksEnabled: true, bookmarkWriteMode: 'overwrite' },
-    api
+  // 新布局：分类目录直接挂在书签栏顶层，不再创建 SmartFav 总收藏夹。
+  assert.equal(
+    [...api.nodes.values()].filter((node) => !node.url && node.title === 'SmartFav').length,
+    0
   );
+  const toolsFolder = [...api.nodes.values()]
+    .find((node) => !node.url && node.title === 'Tools');
+  assert.ok(toolsFolder);
+  assert.equal(toolsFolder.parentId, 'other');
+  assert.equal(api.nodes.get(created.id).parentId, toolsFolder.id);
+
+  const updated = await writeFavoriteBound({
+    ...first,
+    title: 'Updated page',
+    category: 'Learning',
+    folderId: 'folder-learning'
+  }, {
+    browserBookmarksEnabled: true,
+    bookmarkWriteMode: 'overwrite'
+  }, api, state);
   assert.equal(updated.status, 'updated');
   const urlMatchesAfterUpdate = [...api.nodes.values()]
     .filter((node) => node.url === first.url);
   assert.equal(urlMatchesAfterUpdate.length, 1);
   assert.equal(urlMatchesAfterUpdate[0].title, 'Updated page');
 
-  const added = await browserBookmarks.writeFavorite(
-    first,
-    { browserBookmarksEnabled: true, bookmarkWriteMode: 'add' },
-    api
-  );
+  const added = await writeFavoriteBound(first, {
+    browserBookmarksEnabled: true,
+    bookmarkWriteMode: 'add'
+  }, api, state);
   assert.equal(added.status, 'created');
   const urlMatchesAfterAdd = [...api.nodes.values()]
     .filter((node) => node.url === first.url);
   assert.equal(urlMatchesAfterAdd.length, 2);
 
-  const deduplicated = await browserBookmarks.writeFavorite(
-    { ...first, title: 'Deduplicated page', category: 'Tools' },
-    { browserBookmarksEnabled: true, bookmarkWriteMode: 'overwrite' },
-    api
-  );
+  const deduplicated = await writeFavoriteBound({
+    ...first,
+    title: 'Deduplicated page',
+    category: 'Tools',
+    folderId: 'folder-tools'
+  }, {
+    browserBookmarksEnabled: true,
+    bookmarkWriteMode: 'overwrite'
+  }, api, state);
   assert.equal(deduplicated.status, 'updated');
   assert.equal(deduplicated.removedDuplicates, 1);
   const urlMatchesAfterDeduplicate = [...api.nodes.values()]
@@ -1330,20 +1375,25 @@ async function verifyBookmarkModes() {
   assert.equal(urlMatchesAfterDeduplicate.length, 1);
   assert.equal(urlMatchesAfterDeduplicate[0].title, 'Deduplicated page');
 
-  // 覆盖模式也只管理 SmartFav 根目录，不改写外部同网址星标。
+  // 覆盖模式也只管理受管目录，不改写外部同网址星标。
   const externalApi = createMockBookmarks();
+  const externalState = createFoldersBindingState([
+    { id: 'folder-learning', name: 'Learning', parentId: null, order: 0 }
+  ]);
   const external = await new Promise((resolve) => externalApi.create(
     { title: 'Browser star', url: 'https://external.example.com' },
     resolve
   ));
-  const externalUpdated = await browserBookmarks.writeFavorite(
+  const externalUpdated = await writeFavoriteBound(
     {
       title: 'SmartFav title',
       url: 'https://external.example.com',
-      category: 'Learning'
+      category: 'Learning',
+      folderId: 'folder-learning'
     },
     { browserBookmarksEnabled: true, bookmarkWriteMode: 'overwrite' },
-    externalApi
+    externalApi,
+    externalState
   );
   assert.equal(externalUpdated.status, 'created');
   assert.notEqual(externalUpdated.id, external.id);
@@ -1355,28 +1405,35 @@ async function verifyBookmarkModes() {
   assert.equal(managedExternalMatch.title, 'SmartFav title');
   assert.equal(externalApi.nodes.get(managedExternalMatch.parentId).title, 'Learning');
 
-  const disabled = await browserBookmarks.writeFavorite(
+  const disabled = await writeFavoriteBound(
     first,
     { browserBookmarksEnabled: false, bookmarkWriteMode: 'overwrite' },
-    api
+    api,
+    state
   );
   assert.equal(disabled.status, 'disabled');
 
-  // 同步删除只移除 SmartFav 受管目录中的同网址书签，不误删外部同网址收藏。
+  // 同步删除只移除受管目录中的同网址书签，不误删外部同网址收藏。
   const removalApi = createMockBookmarks();
+  const removalState = createFoldersBindingState([
+    { id: 'folder-tools', name: 'Tools', parentId: null, order: 0 },
+    { id: 'folder-learning', name: 'Learning', parentId: null, order: 1 }
+  ]);
   const removalSettings = {
     browserBookmarksEnabled: true,
     bookmarkWriteMode: 'add'
   };
-  await browserBookmarks.writeFavorite(
-    { title: 'Managed one', url: 'https://remove.example.com', category: 'Tools' },
+  await writeFavoriteBound(
+    { title: 'Managed one', url: 'https://remove.example.com', category: 'Tools', folderId: 'folder-tools' },
     removalSettings,
-    removalApi
+    removalApi,
+    removalState
   );
-  await browserBookmarks.writeFavorite(
-    { title: 'Managed two', url: 'https://remove.example.com', category: 'Learning' },
+  await writeFavoriteBound(
+    { title: 'Managed two', url: 'https://remove.example.com', category: 'Learning', folderId: 'folder-learning' },
     removalSettings,
-    removalApi
+    removalApi,
+    removalState
   );
   const externalCopy = await new Promise((resolve) => removalApi.create(
     { title: 'External copy', url: 'https://remove.example.com' },
@@ -1385,7 +1442,8 @@ async function verifyBookmarkModes() {
   const removed = await browserBookmarks.removeFavorite(
     'https://remove.example.com',
     removalSettings,
-    removalApi
+    removalApi,
+    { folders: removalState.folders }
   );
   assert.equal(removed.status, 'removed');
   assert.equal(removed.removed, 2);
@@ -1397,23 +1455,30 @@ async function verifyBookmarkModes() {
   const disabledRemoval = await browserBookmarks.removeFavorite(
     externalCopy.url,
     { browserBookmarksEnabled: false },
-    removalApi
+    removalApi,
+    { folders: removalState.folders }
   );
   assert.equal(disabledRemoval.status, 'disabled');
   assert.equal(disabledRemoval.removed, 0);
   assert.ok(removalApi.nodes.has(externalCopy.id));
 
-  // 规则重分后只移动 SmartFav 受管书签，外部同网址收藏保持原位。
+  // 规则重分后只移动受管书签，外部同网址收藏保持原位。
   const managedSyncApi = createMockBookmarks();
+  const managedSyncState = createFoldersBindingState([
+    { id: 'folder-other', name: 'Other', parentId: null, order: 0 },
+    { id: 'folder-research', name: 'Research', parentId: null, order: 1 }
+  ]);
   const managedSyncSettings = {
     browserBookmarksEnabled: true,
     bookmarkWriteMode: 'add'
   };
-  await browserBookmarks.writeFavorite(
-    { title: 'Research paper', url: 'https://paper.example.com', category: 'Other' },
+  const paperWritten = await writeFavoriteBound(
+    { title: 'Research paper', url: 'https://paper.example.com', category: 'Other', folderId: 'folder-other' },
     managedSyncSettings,
-    managedSyncApi
+    managedSyncApi,
+    managedSyncState
   );
+  assert.equal(paperWritten.status, 'created');
   const externalPaper = await new Promise((resolve) => managedSyncApi.create(
     { title: 'External paper', url: 'https://paper.example.com' },
     resolve
@@ -1421,7 +1486,8 @@ async function verifyBookmarkModes() {
   const managedSyncResult = await browserBookmarks.syncManagedCategories(
     [{ title: 'Research paper', url: 'https://paper.example.com', category: 'Research' }],
     managedSyncSettings,
-    managedSyncApi
+    managedSyncApi,
+    { folders: managedSyncState.folders }
   );
   assert.equal(managedSyncResult.status, 'ok');
   assert.equal(managedSyncResult.moved, 1);
@@ -1429,11 +1495,17 @@ async function verifyBookmarkModes() {
     .find((node) => node.url === 'https://paper.example.com' && node.id !== externalPaper.id);
   const originalManagedParentId = managedPaper.parentId;
   assert.equal(managedSyncApi.nodes.get(originalManagedParentId).title, 'Research');
+  assert.equal(managedSyncApi.nodes.get(originalManagedParentId).parentId, 'other');
   assert.equal(managedSyncApi.nodes.get(externalPaper.id).parentId, 'other');
+  // 新建目录必须绑定后才是受管：先按 service 的方式回填 Research 绑定。
+  applyTestFolderBindings(managedSyncState, [
+    { folderId: 'folder-research', browserFolderId: originalManagedParentId }
+  ]);
 
   const managedInfo = await browserBookmarks.getManagedBookmarkInfo(
     managedSyncApi,
-    managedPaper.id
+    managedPaper.id,
+    managedSyncState.folders
   );
   assert.equal(managedInfo.status, 'ok');
   assert.equal(managedInfo.category, 'Research');
@@ -1441,7 +1513,8 @@ async function verifyBookmarkModes() {
     managedPaper.url,
     'Learning',
     managedSyncSettings,
-    managedSyncApi
+    managedSyncApi,
+    { folders: managedSyncState.folders }
   );
   assert.equal(crossCategoryMove.status, 'ok');
   assert.equal(crossCategoryMove.moved, 1);
@@ -1457,55 +1530,65 @@ async function verifyManagedOrderSync() {
     browserBookmarksEnabled: true,
     bookmarkWriteMode: 'add'
   };
+  const state = createFoldersBindingState([
+    { id: 'folder-tools', name: 'Tools', parentId: null, order: 1 },
+    { id: 'folder-video', name: 'Video', parentId: null, order: 2 },
+    { id: 'folder-learning', name: 'Learning', parentId: null, order: 3 }
+  ]);
   const favorites = [
-    { title: 'Tool A', url: 'https://tools.example.com/a', category: 'Tools' },
-    { title: 'Tool B', url: 'https://tools.example.com/b', category: 'Tools' },
-    { title: 'Tool C', url: 'https://tools.example.com/c', category: 'Tools' },
-    { title: 'Video A', url: 'https://video.example.com/a', category: 'Video' },
-    { title: 'Learning A', url: 'https://learning.example.com/a', category: 'Learning' }
+    { title: 'Tool A', url: 'https://tools.example.com/a', category: 'Tools', folderId: 'folder-tools' },
+    { title: 'Tool B', url: 'https://tools.example.com/b', category: 'Tools', folderId: 'folder-tools' },
+    { title: 'Tool C', url: 'https://tools.example.com/c', category: 'Tools', folderId: 'folder-tools' },
+    { title: 'Video A', url: 'https://video.example.com/a', category: 'Video', folderId: 'folder-video' },
+    { title: 'Learning A', url: 'https://learning.example.com/a', category: 'Learning', folderId: 'folder-learning' }
   ];
   for (const favorite of favorites) {
-    await browserBookmarks.writeFavorite(favorite, settings, api);
+    await writeFavoriteBound(favorite, settings, api, state);
   }
 
-  const root = [...api.nodes.values()]
-    .find((node) => !node.url && node.title === browserBookmarks.ROOT_FOLDER_TITLE);
+  // 新布局：分类目录在书签栏顶层，不存在 SmartFav 总收藏夹。
+  assert.equal(
+    [...api.nodes.values()].filter((node) => !node.url && node.title === browserBookmarks.ROOT_FOLDER_TITLE).length,
+    0
+  );
+  const root = [...api.nodes.values()].find((node) => node.id === 'other');
   assert.ok(root);
+  // 用户自建目录与普通书签夹在受管分类之间，排序不得挤动它们。
   const legacyFolder = await new Promise((resolve) => api.create(
-    { parentId: root.id, title: 'Legacy' },
+    { parentId: 'other', title: 'Legacy' },
     resolve
   ));
   const looseRootBookmark = await new Promise((resolve) => api.create(
     {
-      parentId: root.id,
+      parentId: 'other',
       title: 'Loose root bookmark',
       url: 'https://loose-root.example.com'
     },
-    resolve
-  ));
-  const externalBookmark = await new Promise((resolve) => api.create(
-    { title: 'External bookmark', url: 'https://external-order.example.com' },
     resolve
   ));
 
   const categoryResult = await browserBookmarks.syncManagedOrder(
     { categories: ['Learning', 'Tools', 'Video', 'Missing category'] },
     settings,
-    api
+    api,
+    { folders: state.folders }
   );
   assert.equal(categoryResult.status, 'ok');
   assert.equal(categoryResult.matched, 3);
   assert.equal(categoryResult.missing, 1);
   const rootChildren = await new Promise((resolve) => api.getChildren(root.id, resolve));
+  // 受管分类之间保持期望相对顺序；非受管节点的相对顺序与槽位归属不变。
   assert.deepEqual(
-    rootChildren.slice(0, 3).map((node) => node.title),
+    rootChildren.filter(
+      (node) => ['Learning', 'Tools', 'Video'].includes(node.title)
+    ).map((node) => node.title),
     ['Learning', 'Tools', 'Video']
   );
-  assert.deepEqual(
-    rootChildren.slice(3).map((node) => node.id),
-    [legacyFolder.id, looseRootBookmark.id]
-  );
-  assert.equal(api.nodes.get(externalBookmark.id).parentId, 'other');
+  const nonManagedTitles = rootChildren
+    .filter((node) => !['Learning', 'Tools', 'Video'].includes(node.title))
+    .map((node) => node.id);
+  assert.deepEqual(nonManagedTitles, [legacyFolder.id, looseRootBookmark.id]);
+  assert.equal(api.nodes.get(looseRootBookmark.id).parentId, 'other');
 
   const toolsFolder = rootChildren.find((node) => node.title === 'Tools');
   const duplicateB = await new Promise((resolve) => api.create(
@@ -1539,7 +1622,8 @@ async function verifyManagedOrderSync() {
       ]
     },
     settings,
-    api
+    api,
+    { folders: state.folders }
   );
   assert.equal(favoriteResult.status, 'ok');
   assert.equal(favoriteResult.matched, 3);
@@ -1559,7 +1643,7 @@ async function verifyManagedOrderSync() {
     toolChildren.slice(4).map((node) => node.id),
     [unknownBookmark.id, unknownFolder.id]
   );
-  assert.equal(api.nodes.get(externalBookmark.id).parentId, 'other');
+  assert.equal(api.nodes.get(looseRootBookmark.id).parentId, 'other');
 
   const orderBeforeDisabledSync = toolChildren.map((node) => node.id);
   const disabledResult = await browserBookmarks.syncManagedOrder(
@@ -1571,7 +1655,8 @@ async function verifyManagedOrderSync() {
       ]
     },
     { browserBookmarksEnabled: false },
-    api
+    api,
+    { folders: state.folders }
   );
   assert.equal(disabledResult.status, 'disabled');
   const orderAfterDisabledSync = await new Promise(
@@ -1583,7 +1668,8 @@ async function verifyManagedOrderSync() {
   const missingResult = await browserBookmarks.syncManagedOrder(
     { categories: ['Tools', 'Learning'] },
     settings,
-    emptyApi
+    emptyApi,
+    { folders: [] }
   );
   assert.equal(missingResult.status, 'missing');
   assert.equal(missingResult.missing, 2);
@@ -1613,43 +1699,72 @@ async function verifyOrganizeBookmarks() {
     browserBookmarksEnabled: true,
     bookmarkOrganizeEnabled: false
   };
+  // 本地 folders 状态：分类建议映射到本地 folderId，organize 后回填浏览器绑定。
+  const state = createFoldersBindingState([
+    { id: 'folder-learning', name: 'Learning', parentId: null, order: 0 },
+    { id: 'folder-news', name: 'News', parentId: null, order: 1 },
+    { id: 'folder-programming', name: 'Programming', parentId: null, order: 2 }
+  ]);
+  const foldersByCategory = new Map(state.folders.map((folder) => [folder.name, folder]));
+  const classifyWithFolders = (tabInfo, currentSettings) => {
+    const suggestion = classifier.classify(tabInfo, currentSettings);
+    const local = foldersByCategory.get(suggestion.category);
+    return { ...suggestion, folderId: local ? local.id : '' };
+  };
+  const organizeContext = { folders: state.folders };
 
-  // 不允许整理：只分类，不写回浏览器收藏夹
-  const localOnly = await browserBookmarks.organizeBookmarks(settings, api, classifier.classify);
+  // 不允许整理：只分类，不写回浏览器收藏夹，也不创建任何目录
+  const localOnly = await browserBookmarks.organizeBookmarks(
+    settings,
+    api,
+    classifyWithFolders,
+    organizeContext
+  );
   assert.equal(localOnly.status, 'ok');
   assert.equal(localOnly.favorites.length, 2);
   assert.equal(localOnly.moved, 0);
   assert.equal(
-    [...api.nodes.values()].filter((node) => !node.url && node.title === 'SmartFav').length,
-    0
+    [...api.nodes.values()].filter((node) => !node.url).length,
+    1,
+    'organize-disabled must not create folders'
   );
 
-  // 允许整理：书签被移入 SmartFav/分类 文件夹
+  // 允许整理：书签被移入 书签栏/分类 文件夹，不创建 SmartFav 总收藏夹
   const written = await browserBookmarks.organizeBookmarks(
     { ...settings, bookmarkOrganizeEnabled: true },
     api,
-    classifier.classify
+    classifyWithFolders,
+    organizeContext
   );
   assert.equal(written.status, 'ok');
   assert.equal(written.moved, 2);
-  const root = [...api.nodes.values()].find((node) => !node.url && node.title === 'SmartFav');
-  assert.ok(root);
+  assert.equal(
+    [...api.nodes.values()].filter((node) => !node.url && node.title === 'SmartFav').length,
+    0
+  );
+  applyTestFolderBindings(state, written.createdFolders);
+  assert.ok(written.createdManagedFolderIds.length >= 2);
+  const bookmarksBarChildren = await new Promise((resolve) => api.getChildren('other', resolve));
+  const learningFolder = bookmarksBarChildren.find((node) => node.title === 'Learning');
+  const newsFolder = bookmarksBarChildren.find((node) => node.title === 'News');
+  assert.ok(learningFolder && newsFolder);
+  assert.equal(learningFolder.parentId, 'other');
   const tutorialNode = [...api.nodes.values()].find((node) => node.url === 'https://course.example.com');
   assert.equal(api.nodes.get(tutorialNode.parentId).title, 'Learning');
-  assert.equal(api.nodes.get(tutorialNode.parentId).parentId, root.id);
   const newsNode = [...api.nodes.values()].find((node) => node.url === 'https://news.example.com');
   assert.equal(api.nodes.get(newsNode.parentId).title, 'News');
 
-  // SmartFav 文件夹内的书签不会被重复整理
+  // 受管书签不会被重复整理
   const secondPass = await browserBookmarks.organizeBookmarks(
     { ...settings, bookmarkOrganizeEnabled: true },
     api,
-    classifier.classify
+    classifyWithFolders,
+    organizeContext
   );
   assert.equal(secondPass.favorites.length, 0);
 
-  // 旧版已经整理到 SmartFav/分类 下的记录仍可被恢复，并保留原分类。
-  const managed = await browserBookmarks.collectManagedBookmarks(api, 'Other');
+  // 已整理到受管分类下的记录仍可被恢复，并保留原分类。
+  const managed = await browserBookmarks.collectManagedBookmarks(api, 'Other', state.folders);
   assert.equal(managed.length, 2);
   assert.equal(
     managed.find((node) => node.url === 'https://course.example.com').category,
@@ -1660,19 +1775,141 @@ async function verifyOrganizeBookmarks() {
     'News'
   );
 
-  // isInsideSmartFavFolder：星标自动捕获时用于忽略插件自己写入的记录
-  assert.equal(await browserBookmarks.isInsideSmartFavFolder(api, tutorialNode), true);
+  // isInsideSmartFavFolder：受管判定 = 本地绑定 ∪ 旧 SmartFav 根
+  assert.equal(await browserBookmarks.isInsideSmartFavFolder(api, tutorialNode, state.folders), true);
   const outsideNode = { id: 'x', parentId: 'other', url: 'https://outside.example.com' };
-  assert.equal(await browserBookmarks.isInsideSmartFavFolder(api, outsideNode), false);
+  assert.equal(await browserBookmarks.isInsideSmartFavFolder(api, outsideNode, state.folders), false);
 
-  // placeBookmarkInCategory：把新捕获的书签移动到对应分类
+  // placeBookmarkInCategory：把新捕获的书签移动到对应分类（未绑定分类则新建，不收编同名）
   const created = await new Promise((resolve) => api.create(
     { title: 'GitHub repo', url: 'https://github.com/example' },
     resolve
   ));
-  await browserBookmarks.placeBookmarkInCategory(api, created.id, 'Programming');
+  const placed = await browserBookmarks.placeBookmarkInCategory(
+    api,
+    created.id,
+    'Programming',
+    state.folders
+  );
+  assert.equal(placed.status, 'moved');
   const movedNode = api.nodes.get(created.id);
   assert.equal(api.nodes.get(movedNode.parentId).title, 'Programming');
+  assert.equal(api.nodes.get(movedNode.parentId).parentId, 'other');
+}
+
+// 方案测试矩阵关键安全边界：
+// 1. 书签栏已有用户同名目录时不收编：内容、标题、位置不变，扩展另建同名目录。
+// 2. 伪造/陈旧 browserFolderId 指向用户目录时，写操作守卫 fail closed。
+// 3. 还原清理只删除还原点记录为本次新建的空目录。
+async function verifyNoRootCreationAndNameCollisions() {
+  // --- 同名不收编 ---
+  const api = createMockBookmarks();
+  const userFolder = await createBookmark(api, {
+    parentId: 'other',
+    title: 'Learning'
+  });
+  const userBookmark = await createBookmark(api, {
+    parentId: userFolder.id,
+    title: 'User personal link',
+    url: 'https://personal.example.com'
+  });
+  const state = createFoldersBindingState([
+    { id: 'folder-learning', name: 'Learning', parentId: null, order: 0 }
+  ]);
+  const written = await writeFavoriteBound(
+    {
+      title: 'Course page',
+      url: 'https://course.example.com',
+      category: 'Learning',
+      folderId: 'folder-learning'
+    },
+    { browserBookmarksEnabled: true, bookmarkWriteMode: 'add' },
+    api,
+    state
+  );
+  assert.equal(written.status, 'created');
+  // 用户目录原样保留：标题不变、内容未被移动、仍然不持有扩展书签。
+  assert.equal(api.nodes.get(userFolder.id).title, 'Learning');
+  assert.equal(api.nodes.get(userBookmark.id).parentId, userFolder.id);
+  assert.notEqual(written.id, userBookmark.id);
+  // 扩展另建了一个同名目录并绑定，书签落在其中。
+  const managedFolderNode = api.nodes.get(written.id) === undefined
+    ? null
+    : api.nodes.get(api.nodes.get(written.id).parentId);
+  assert.equal(managedFolderNode.title, 'Learning');
+  assert.equal(managedFolderNode.parentId, 'other');
+  assert.notEqual(managedFolderNode.id, userFolder.id);
+  // 全程没有创建 SmartFav 总收藏夹。
+  assert.equal(
+    [...api.nodes.values()].filter((node) => !node.url && node.title === 'SmartFav').length,
+    0
+  );
+
+  // 未绑定/陈旧绑定不得让 destructive API 触碰用户目录：
+  // 伪造绑定指向"位于用户目录内部"的文件夹时，父子关系校验失败 → fail closed。
+  const userOuter = await createBookmark(api, {
+    parentId: 'other',
+    title: 'Personal'
+  });
+  const userNested = await createBookmark(api, {
+    parentId: userOuter.id,
+    title: 'Learning'
+  });
+  const forgedFolders = [{ id: 'folder-forged', name: 'Learning', parentId: null, browserFolderId: userNested.id }];
+  const managedNode = await browserBookmarks.findManagedFolderById(
+    api,
+    userNested.id,
+    forgedFolders
+  );
+  // 用户的 Learning 在用户 Personal 目录下，不在任何受管子树内 → 不受管。
+  assert.equal(managedNode, null);
+  const forgedSync = await browserBookmarks.syncFolderNode(
+    { id: 'folder-forged', name: 'Renamed by extension', parentId: null, browserFolderId: userNested.id, order: 0 },
+    forgedFolders,
+    { browserBookmarksEnabled: true },
+    api
+  );
+  // 绑定校验失败 → 不改用户目录，而是按路径另建受管目录（服务层随后拿新绑定）。
+  assert.equal(forgedSync.status, 'ok');
+  assert.notEqual(forgedSync.browserFolderId, userNested.id);
+  assert.equal(api.nodes.get(userNested.id).title, 'Learning');
+  assert.equal(api.nodes.get(userBookmark.id).parentId, userFolder.id);
+  const forgedRemove = await browserBookmarks.removeFolderNode(
+    { id: 'folder-forged', browserFolderId: userNested.id },
+    forgedFolders,
+    { browserBookmarksEnabled: true },
+    api
+  );
+  assert.equal(forgedRemove.status, 'missing');
+  assert.ok(api.nodes.has(userNested.id));
+
+  // --- 还原清理只处理 createdManagedFolderIds 中为空的目录 ---
+  const restoreApi = createMockBookmarks();
+  const restoreState = createFoldersBindingState([
+    { id: 'folder-learning', name: 'Learning', parentId: null, order: 0 }
+  ]);
+  const seededPoint = await bookmarkBackup.createRestorePoint(restoreApi, 'manual', []);
+  const extFolder = await createBookmark(restoreApi, { parentId: 'other', title: 'News' });
+  const extNotEmpty = await createBookmark(restoreApi, { parentId: 'other', title: 'Tools' });
+  await createBookmark(restoreApi, {
+    parentId: extNotEmpty.id,
+    title: 'Still inside',
+    url: 'https://keep.example.com'
+  });
+  const enrichedPoint = bookmarkBackup.withCreatedManagedFolderIds(seededPoint, [
+    extFolder.id,
+    extNotEmpty.id
+  ]);
+  const restoreResult = await bookmarkBackup.restorePoint(restoreApi, enrichedPoint);
+  assert.equal(restoreResult.status, 'ok');
+  assert.equal(restoreResult.removedEmptyFolders, 1, 'only the empty created folder is removed');
+  assert.equal(api_nodes_has(restoreApi, extFolder.id), false);
+  assert.equal(api_nodes_has(restoreApi, extNotEmpty.id), true, 'non-empty created folder is kept');
+  assert.equal(api_nodes_has(restoreApi, 'other'), true);
+}
+
+function api_nodes_has(api, id) {
+  return api.nodes.has(String(id));
 }
 
 async function verifyBookmarkRestorePoints() {
@@ -2069,7 +2306,9 @@ function createBackgroundHarness(
           return serviceModule.createFavoritesService({
             ...optionsForService,
             logger: {
-              log() {},
+              log(...args) {
+                if (process.env.SMARTFAV_DEBUG) console.log(...args);
+              },
               error(...args) {
                 errors.push(args);
               }
@@ -3178,7 +3417,11 @@ async function verifyCrossEntryConsistency() {
   const reclassifyUrl = 'https://cross-entry.example.com/javascript-guide';
   const movedUrl = 'https://cross-entry.example.com/useful-extension';
   const reclassifyMoveHarness = createBackgroundHarness(
-    { ...baseSettings, bookmarkAutoCaptureEnabled: true },
+    {
+      ...baseSettings,
+      browserBookmarksEnabled: true,
+      bookmarkAutoCaptureEnabled: true
+    },
     [
       {
         title: 'JavaScript coding guide',
@@ -3198,28 +3441,49 @@ async function verifyCrossEntryConsistency() {
     {},
     { storageDelay: true }
   );
-  const managedMoveResult = await browserBookmarks.writeFavorite(
-    {
+  const managedMoveResult = await sendBackgroundMessage(reclassifyMoveHarness, {
+    type: 'saveFavorite',
+    favorite: {
       title: 'Useful extension tool',
       url: movedUrl,
       category: 'Other'
-    },
-    { ...baseSettings, browserBookmarksEnabled: true },
-    reclassifyMoveHarness.bookmarks
-  );
-  const managedRoot = [...reclassifyMoveHarness.bookmarks.nodes.values()]
-    .find((node) => !node.url && node.title === browserBookmarks.ROOT_FOLDER_TITLE);
-  assert.ok(managedRoot);
-  const toolsFolder = await createBookmark(reclassifyMoveHarness.bookmarks, {
-    parentId: managedRoot.id,
-    title: 'Tools'
+    }
   });
+  assert.equal(managedMoveResult.status, 'ok');
+  const movedFavoriteLocal = reclassifyMoveHarness.state.favorites
+    ? reclassifyMoveHarness.state.favorites.find((favorite) => favorite.url === movedUrl)
+    : null;
+  assert.ok(movedFavoriteLocal && movedFavoriteLocal.browserBookmarkId);
+  // 用一条 Tools 收藏建立受管 Tools 目录（绑定落盘），随后立即删除该收藏，
+  // 只留下受管目录用于接收浏览器侧移动的书签。
+  const toolsSeed = await sendBackgroundMessage(reclassifyMoveHarness, {
+    type: 'saveFavorite',
+    favorite: {
+      title: 'Tools seed',
+      url: 'https://cross-entry.example.com/tools-seed',
+      category: 'Tools'
+    }
+  });
+  assert.equal(toolsSeed.status, 'ok');
+  const toolsFolderLocal = reclassifyMoveHarness.state.folders.find(
+    (folder) => folder.name === 'Tools'
+  );
+  assert.ok(toolsFolderLocal.browserFolderId);
+  const toolsSeedRemoval = await sendBackgroundMessage(reclassifyMoveHarness, {
+    type: 'deleteFavorite',
+    url: 'https://cross-entry.example.com/tools-seed'
+  });
+  assert.equal(toolsSeedRemoval.status, 'ok');
+  const toolsFolder = reclassifyMoveHarness.bookmarks.nodes.get(
+    String(toolsFolderLocal.browserFolderId)
+  );
+  assert.ok(toolsFolder);
   const reclassifyPromise = sendBackgroundMessage(reclassifyMoveHarness, {
     type: 'reclassifyFavorites'
   });
   const movePromise = fireBookmarkMoved(
     reclassifyMoveHarness,
-    managedMoveResult.id,
+    movedFavoriteLocal.browserBookmarkId,
     toolsFolder.id
   );
   const [reclassifyResult] = await Promise.all([reclassifyPromise, movePromise]);
@@ -3565,16 +3829,26 @@ async function verifyMultilevelBrowserSync() {
     research.id
   );
 
-  // Deleting the whole SmartFav browser root must preserve local data for a later rebuild.
-  const root = [...harness.bookmarks.nodes.values()]
-    .find((node) => !node.url && node.title === 'SmartFav');
-  const favoriteCountBeforeRootDelete = harness.state.favorites.length;
-  const folderCountBeforeRootDelete = harness.state.folders.length;
-  await fireBookmarkRemoved(harness, root.id);
-  assert.equal(harness.state.favorites.length, favoriteCountBeforeRootDelete);
-  assert.equal(harness.state.folders.length, folderCountBeforeRootDelete);
-  assert.ok(harness.state.folders.every((folder) => !folder.browserFolderId));
-  assert.ok(harness.state.favorites.every((favorite) => !favorite.browserBookmarkId));
+  // 新布局：删除某个受管顶层目录（书签栏分类）只解绑并清除对应本地子树，
+  // 其他目录的绑定与数据保留，随后可由 rebuild 重建受管结构。
+  const programmingLocal = harness.state.folders.find((folder) => folder.name === 'Programming');
+  const descendantIds = new Set(folderTree.getDescendantIds(
+    harness.state.folders,
+    programmingLocal.id
+  ));
+  await fireBookmarkRemoved(harness, programmingLocal.browserFolderId);
+  assert.ok(
+    !harness.state.folders.some((folder) => folder.id === programmingLocal.id || descendantIds.has(folder.id)),
+    'removed subtree folders should be dropped locally'
+  );
+  assert.ok(
+    harness.state.folders.some((folder) => folder.id === other.id && folder.browserFolderId),
+    'other folders keep their bindings'
+  );
+  assert.ok(
+    harness.state.favorites.every((favorite) => favorite.browserBookmarkId),
+    'favorites outside the removed subtree keep their bookmarks'
+  );
 
   const disabled = await sendBackgroundMessage(harness, {
     type: 'updateSettings',
@@ -3642,21 +3916,20 @@ async function verifyBackgroundBookmarkFlows() {
     { title: 'Learning one', url: 'https://background-order.example.com/learn', category: 'Learning' }
   ];
   for (const favorite of managedOrderFavorites) {
-    await browserBookmarks.writeFavorite(
-      favorite,
-      orderHarness.state.settings,
-      orderHarness.bookmarks
-    );
+    const saved = await sendBackgroundMessage(orderHarness, {
+      type: 'saveFavorite',
+      favorite
+    });
+    assert.equal(saved.status, 'ok');
   }
   const categoryOrderResult = await sendBackgroundMessage(orderHarness, {
     type: 'syncManagedOrder',
     order: { categories: ['Learning', 'Tools'] }
   });
   assert.equal(categoryOrderResult.status, 'ok');
-  const managedOrderRoot = [...orderHarness.bookmarks.nodes.values()]
-    .find((node) => !node.url && node.title === 'SmartFav');
+  // 新布局：受管分类直接位于书签栏顶层，不存在 SmartFav 总收藏夹。
   const managedOrderFolders = await new Promise(
-    (resolve) => orderHarness.bookmarks.getChildren(managedOrderRoot.id, resolve)
+    (resolve) => orderHarness.bookmarks.getChildren('other', resolve)
   );
   assert.deepEqual(
     managedOrderFolders.map((node) => node.title),
@@ -3714,11 +3987,11 @@ async function verifyBackgroundBookmarkFlows() {
       Learning: ['https://cross-category.example.com/reference']
     }
   );
-  await browserBookmarks.writeFavorite(
-    smartFavMoveHarness.state.favorites[0],
-    smartFavMoveHarness.state.settings,
-    smartFavMoveHarness.bookmarks
-  );
+  const smartFavSaved = await sendBackgroundMessage(smartFavMoveHarness, {
+    type: 'saveFavorite',
+    favorite: smartFavMoveHarness.state.favorites[0]
+  });
+  assert.equal(smartFavSaved.status, 'ok');
   const smartFavMoveResult = await sendBackgroundMessage(smartFavMoveHarness, {
     type: 'moveFavoriteToCategory',
     url: smartFavMoveUrl,
@@ -3759,32 +4032,49 @@ async function verifyBackgroundBookmarkFlows() {
     [],
     { Tools: [browserMoveUrl] }
   );
-  await browserBookmarks.writeFavorite(
-    browserMoveHarness.state.favorites[0],
-    browserMoveHarness.state.settings,
-    browserMoveHarness.bookmarks
-  );
-  const browserMoveRoot = [...browserMoveHarness.bookmarks.nodes.values()]
-    .find((node) => !node.url && node.title === 'SmartFav');
-  const browserMoveLearning = await createBookmark(browserMoveHarness.bookmarks, {
-    parentId: browserMoveRoot.id,
-    title: 'Learning'
+  const browserMoveSaved = await sendBackgroundMessage(browserMoveHarness, {
+    type: 'saveFavorite',
+    favorite: browserMoveHarness.state.favorites[0]
   });
+  assert.equal(browserMoveSaved.status, 'ok');
+  // 用一个 Learning 收藏建立受管 Learning 目录（书签栏顶层、本地绑定），
+  // 再模拟用户在浏览器侧把 Tools 书签移动进去。
+  const learningSeed = await sendBackgroundMessage(browserMoveHarness, {
+    type: 'saveFavorite',
+    favorite: {
+      title: 'Learning seed',
+      url: 'https://browser-cross-category.example.com/seed',
+      category: 'Learning'
+    }
+  });
+  assert.equal(learningSeed.status, 'ok');
+  const movedLearningFolder = browserMoveHarness.state.folders.find(
+    (folder) => folder.name === 'Learning'
+  );
+  assert.ok(movedLearningFolder.browserFolderId);
   const browserMovedNode = [...browserMoveHarness.bookmarks.nodes.values()]
     .find((node) => node.url === browserMoveUrl);
   await fireBookmarkMoved(
     browserMoveHarness,
     browserMovedNode.id,
-    browserMoveLearning.id,
+    movedLearningFolder.browserFolderId,
     0
   );
-  assert.equal(browserMoveHarness.state.favorites[0].category, 'Learning');
+  assert.equal(browserMoveHarness.state.favorites.find(
+    (favorite) => favorite.url === browserMoveUrl
+  ).category, 'Learning');
   const movedToolsFolder = browserMoveHarness.state.folders.find((folder) => folder.name === 'Tools');
-  const movedLearningFolder = browserMoveHarness.state.folders.find((folder) => folder.name === 'Learning');
   assert.deepEqual(Array.from(browserMoveHarness.state.favoriteOrder[movedToolsFolder.id]), []);
+  const movedFavorite = browserMoveHarness.state.favorites.find(
+    (favorite) => favorite.url === browserMoveUrl
+  );
+  const seededFavorite = browserMoveHarness.state.favorites.find(
+    (favorite) => favorite.url === 'https://browser-cross-category.example.com/seed'
+  );
+  // 书签被移到 Learning 目录的 index 0，浏览器侧顺序写回本地 order。
   assert.deepEqual(
     Array.from(browserMoveHarness.state.favoriteOrder[movedLearningFolder.id]),
-    [browserMoveHarness.state.favorites[0].id]
+    [movedFavorite.id, seededFavorite.id]
   );
   assert.equal(browserMoveHarness.state.pendingBrowserActivity.type, 'moved');
   assert.equal(browserMoveHarness.state.pendingBrowserActivity.previousCategory, 'Tools');
@@ -3869,15 +4159,15 @@ async function verifyBackgroundBookmarkFlows() {
       createdAt: 1
     }]
   );
-  await browserBookmarks.writeFavorite(
-    {
+  const reclassifySaved = await sendBackgroundMessage(reclassifyHarness, {
+    type: 'saveFavorite',
+    favorite: {
       title: 'AI research paper',
       url: reclassifyUrl,
       category: 'Other'
-    },
-    reclassifyHarness.state.settings,
-    reclassifyHarness.bookmarks
-  );
+    }
+  });
+  assert.equal(reclassifySaved.status, 'ok');
   const reclassifyResult = await sendBackgroundMessage(
     reclassifyHarness,
     { type: 'reclassifyFavorites' }
@@ -3907,15 +4197,15 @@ async function verifyBackgroundBookmarkFlows() {
       createdAt: 1
     }]
   );
-  await browserBookmarks.writeFavorite(
-    {
+  const syncedDeleteSaved = await sendBackgroundMessage(syncedDeleteHarness, {
+    type: 'saveFavorite',
+    favorite: {
       title: 'Delete with sync',
       url: syncedDeleteUrl,
       category: 'Tools'
-    },
-    syncedDeleteHarness.state.settings,
-    syncedDeleteHarness.bookmarks
-  );
+    }
+  });
+  assert.equal(syncedDeleteSaved.status, 'ok');
   const externalDeleteCopy = await createBookmark(syncedDeleteHarness.bookmarks, {
     title: 'Keep external copy',
     url: syncedDeleteUrl
@@ -4237,15 +4527,15 @@ async function verifyBackgroundBookmarkFlows() {
     bookmarkAutoCaptureEnabled: true,
     bookmarkOrganizeEnabled: true
   });
-  await browserBookmarks.writeFavorite(
-    {
+  const overwriteSaved = await sendBackgroundMessage(overwriteCaptureHarness, {
+    type: 'saveFavorite',
+    favorite: {
       title: 'Existing SmartFav page',
       url: 'https://duplicate.example.com',
       category: 'Tools'
-    },
-    overwriteCaptureHarness.state.settings,
-    overwriteCaptureHarness.bookmarks
-  );
+    }
+  });
+  assert.equal(overwriteSaved.status, 'ok');
   const duplicateStar = await createBookmark(overwriteCaptureHarness.bookmarks, {
     title: 'Duplicate browser star',
     url: 'https://duplicate.example.com'
@@ -4290,20 +4580,30 @@ async function verifyBackgroundBookmarkFlows() {
   // SmartFav 自身目录内的新记录不会循环捕获。
   const selfHarness = createBackgroundHarness({
     ...baseSettings,
+    browserBookmarksEnabled: true,
     bookmarkAutoCaptureEnabled: true,
     bookmarkOrganizeEnabled: true
   });
+  // 新布局：先用 saveFavorite 建立受管 Tools 目录（书签栏顶层、本地绑定）。
+  const selfSeed = await sendBackgroundMessage(selfHarness, {
+    type: 'saveFavorite',
+    favorite: {
+      title: 'Seed Tools folder',
+      url: 'https://self-seed.example.com',
+      category: 'Tools'
+    }
+  });
+  assert.equal(selfSeed.status, 'ok');
+  const selfTools = selfHarness.state.folders.find((folder) => folder.name === 'Tools');
+  assert.ok(selfTools.browserFolderId);
   const selfCreated = await createBookmark(selfHarness.bookmarks, {
+    parentId: selfTools.browserFolderId,
     title: 'SmartFav managed page',
     url: 'https://managed.example.com'
   });
-  await browserBookmarks.placeBookmarkInCategory(
-    selfHarness.bookmarks,
-    selfCreated.id,
-    'Tools'
-  );
   await fireBookmarkCreated(selfHarness, selfHarness.bookmarks.nodes.get(selfCreated.id));
-  assert.equal(selfHarness.state.favorites.length, 0);
+  assert.equal(selfHarness.state.favorites.length, 1);
+  assert.equal(selfHarness.state.favorites[0].url, 'https://self-seed.example.com');
 
   assert.equal(typeof captureHarness.listeners.onCreated, 'function');
   assert.equal(typeof captureHarness.listeners.onRemoved, 'function');
@@ -4521,6 +4821,7 @@ async function main() {
   await verifyBookmarkModes();
   await verifyManagedOrderSync();
   await verifyOrganizeBookmarks();
+  await verifyNoRootCreationAndNameCollisions();
   await verifyBookmarkRestorePoints();
   await verifyStateStore();
   await verifyBookmarkGuard();

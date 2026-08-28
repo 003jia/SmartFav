@@ -1,6 +1,7 @@
 (function attachBookmarkBackup(globalScope) {
   const FORMAT = 'smartfav-bookmark-restore';
-  const SCHEMA_VERSION = 1;
+  const SCHEMA_VERSION = 2;
+  const ACCEPTED_SCHEMA_VERSIONS = new Set([1, SCHEMA_VERSION]);
   const MAX_RESTORE_POINTS = 3;
   const MAX_IMPORT_BYTES = 8 * 1024 * 1024;
   const ROOT_FOLDER_TITLE = 'SmartFav';
@@ -52,7 +53,10 @@
     return result;
   }
 
-  function buildTreeAnalysis(tree) {
+  // managedBindingIds：当前本地绑定（folders[].browserFolderId）。新布局下受管目录
+  // 直接挂在书签栏，没有 SmartFav 总根目录可按标题识别，必须由调用方传入绑定快照；
+  // 历史 SmartFav 根仍按标题识别（只读兼容）。
+  function buildTreeAnalysis(tree, managedBindingIds = []) {
     const nodes = flattenTree(tree);
     const nodesById = new Map(nodes.map((node) => [String(node.id), node]));
     const smartFavRootIds = new Set(
@@ -60,6 +64,12 @@
         .filter((node) => !node.url && node.title === ROOT_FOLDER_TITLE)
         .map((node) => String(node.id))
     );
+    (Array.isArray(managedBindingIds) ? managedBindingIds : []).forEach((id) => {
+      const normalized = String(id || '').trim();
+      // 只有真实存在且不是浏览器根节点的绑定 id 才能参与受管判定。
+      const node = nodesById.get(normalized);
+      if (node && !node.url && node.parentId) smartFavRootIds.add(normalized);
+    });
 
     function getFolderPath(node) {
       const path = [];
@@ -133,17 +143,65 @@
     };
   }
 
-  async function analyzeBookmarks(api) {
+  async function analyzeBookmarks(api, managedBindingIds = []) {
     const tree = await callApi(api, 'getTree');
-    return buildTreeAnalysis(tree || []);
+    return buildTreeAnalysis(tree || [], managedBindingIds);
   }
 
   function createRestorePointId(now = Date.now()) {
     return `restore-${now}-${Math.random().toString(36).slice(2, 9)}`;
   }
 
-  async function createRestorePoint(api, reason = 'manual') {
-    const analysis = await analyzeBookmarks(api);
+  // 由绑定 id 快照生成受管目录描述（id + 标题 + 父 id），随还原点持久化。
+  // 用于导出/导入时展示受管目录，导入侧只做校验、不按名称强行认领绑定。
+  function buildManagedFolderSnapshot(analysis, managedBindingIds = [], folders = []) {
+    const localFolders = Array.isArray(folders) ? folders : [];
+    return (Array.isArray(managedBindingIds) ? managedBindingIds : [])
+      .map((id) => String(id || '').trim())
+      .filter(Boolean)
+      .map((id) => {
+        const node = analysis.nodesById.get(id);
+        if (!node || node.url) return null;
+        const local = localFolders.find(
+          (folder) => String(folder && folder.browserFolderId || '') === id
+        );
+        const path = [];
+        const visited = new Set();
+        let current = local;
+        const byId = new Map(localFolders.map((folder) => [String(folder.id), folder]));
+        while (current && !visited.has(String(current.id))) {
+          visited.add(String(current.id));
+          path.unshift(normalizeText(current.name, 512));
+          current = current.parentId ? byId.get(String(current.parentId)) : null;
+        }
+        return {
+          localFolderId: local ? normalizeText(local.id, 256) : '',
+          path,
+          browserFolderId: id,
+          title: normalizeText(node.title, 512),
+          parentId: normalizeText(node.parentId, 256)
+        };
+      })
+      .filter(Boolean);
+  }
+
+  function normalizeManagedFolderSnapshot(snapshot) {
+    return (Array.isArray(snapshot) ? snapshot : [])
+      .slice(0, 10000)
+      .map((folder) => ({
+        localFolderId: normalizeText(folder && folder.localFolderId, 256),
+        path: Array.isArray(folder && folder.path)
+          ? folder.path.slice(0, 64).map((item) => normalizeText(item, 512))
+          : [],
+        browserFolderId: normalizeText(folder && folder.browserFolderId, 256),
+        title: normalizeText(folder && folder.title, 512),
+        parentId: normalizeText(folder && folder.parentId, 256)
+      }))
+      .filter((folder) => folder.browserFolderId);
+  }
+
+  async function createRestorePoint(api, reason = 'manual', managedBindingIds = [], folders = []) {
+    const analysis = await analyzeBookmarks(api, managedBindingIds);
     const createdAt = Date.now();
     const bookmarks = analysis.externalBookmarks
       .map((node) => createBookmarkEntry(node, analysis));
@@ -159,13 +217,50 @@
       ).size,
       legacyManagedCount: analysis.managedBookmarkCount,
       preservedManagedFolderIds: [...analysis.managedFolderIds],
+      managedFoldersSnapshot: buildManagedFolderSnapshot(analysis, managedBindingIds, folders),
+      createdManagedFolderIds: [],
       bookmarks
     };
   }
 
-  async function appendExternalBookmarks(api, point, bookmarkIds = null) {
-    if (!point) return createRestorePoint(api, 'automatic');
-    const analysis = await analyzeBookmarks(api);
+  // 刷新还原点中的受管目录绑定快照（新布局需要，旧布局按标题识别不受影响）。
+  function withManagedFolderSnapshot(point, managedFoldersSnapshot = []) {
+    if (!point) return point;
+    return {
+      ...point,
+      managedFoldersSnapshot: normalizeManagedFolderSnapshot(managedFoldersSnapshot)
+    };
+  }
+
+  // 记录一次写入事务中由扩展新建的浏览器目录 id：还原时只清理这些目录且仅限空目录。
+  function withCreatedManagedFolderIds(point, browserFolderIds = []) {
+    if (!point) return point;
+    const existing = new Set(
+      (Array.isArray(point.createdManagedFolderIds)
+        ? point.createdManagedFolderIds
+        : []
+      ).map((id) => String(id))
+    );
+    (Array.isArray(browserFolderIds) ? browserFolderIds : []).forEach((id) => {
+      const normalized = String(id || '').trim();
+      if (normalized) existing.add(normalized);
+    });
+    return {
+      ...point,
+      updatedAt: Date.now(),
+      createdManagedFolderIds: [...existing]
+    };
+  }
+
+  async function appendExternalBookmarks(
+    api,
+    point,
+    bookmarkIds = null,
+    managedBindingIds = [],
+    folders = []
+  ) {
+    if (!point) return createRestorePoint(api, 'automatic', managedBindingIds, folders);
+    const analysis = await analyzeBookmarks(api, managedBindingIds);
     const selectedIds = Array.isArray(bookmarkIds) && bookmarkIds.length
       ? new Set(bookmarkIds.map(String))
       : null;
@@ -182,6 +277,9 @@
       folderCount: new Set(
         bookmarks.flatMap((bookmark) => bookmark.parentPath.map((folder) => folder.id))
       ).size,
+      managedFoldersSnapshot: managedBindingIds.length
+        ? buildManagedFolderSnapshot(analysis, managedBindingIds, folders)
+        : normalizeManagedFolderSnapshot(point.managedFoldersSnapshot),
       bookmarks,
       addedBookmarks: additions.length
     };
@@ -358,23 +456,39 @@
     return current;
   }
 
-  async function cleanupManagedFolders(api, preservedIds) {
+  // 还原清理只处理还原点明确记录的 createdManagedFolderIds（扩展本次新建的目录），
+  // 且只删除空目录。不再用「当前未在 preserved 列表中」推断可删除：
+  // 旧还原点没有精确创建证明，一律跳过自动清理（fail safe）。
+  async function cleanupManagedFolders(api, createdManagedFolderIds) {
     const analysis = await analyzeBookmarks(api);
-    const preserved = new Set((preservedIds || []).map(String));
-    const candidates = analysis.nodes
-      .filter((node) => !node.url && (
-        analysis.smartFavRootIds.has(String(node.id)) || analysis.isInsideSmartFav(node)
-      ))
+    const candidates = [...new Set((Array.isArray(createdManagedFolderIds)
+      ? createdManagedFolderIds
+      : []).map(String).filter(Boolean))]
+      .filter((id) => {
+        const node = analysis.nodesById.get(id);
+        return node && !node.url;
+      })
       .sort((left, right) => {
-        return analysis.getFolderPath(right).length - analysis.getFolderPath(left).length;
+        const depth = (id) => {
+          let current = analysis.nodesById.get(id);
+          let count = 0;
+          const visited = new Set();
+          while (current && current.parentId && !visited.has(String(current.id))) {
+            visited.add(String(current.id));
+            count += 1;
+            current = analysis.nodesById.get(String(current.parentId));
+          }
+          return count;
+        };
+        return depth(right) - depth(left);
       });
+    if (!candidates.length) return 0;
     let removed = 0;
-    for (const folder of candidates) {
-      if (preserved.has(String(folder.id))) continue;
+    for (const id of candidates) {
       try {
-        const children = await callApi(api, 'getChildren', folder.id);
+        const children = await callApi(api, 'getChildren', id);
         if ((children || []).length) continue;
-        await callApi(api, 'remove', folder.id);
+        await callApi(api, 'remove', id);
         removed += 1;
       } catch (_) {
         // A concurrent browser change can make a folder non-empty or unavailable.
@@ -445,7 +559,7 @@
 
     const removedEmptyFolders = await cleanupManagedFolders(
       api,
-      point.preservedManagedFolderIds
+      point.createdManagedFolderIds
     );
     return {
       status: errors.length || unresolvedParents ? 'partial' : 'ok',
@@ -505,6 +619,10 @@
       preservedManagedFolderIds: Array.isArray(point.preservedManagedFolderIds)
         ? point.preservedManagedFolderIds.slice(0, 10000).map((id) => normalizeText(id, 256))
         : [],
+      managedFoldersSnapshot: normalizeManagedFolderSnapshot(point.managedFoldersSnapshot),
+      createdManagedFolderIds: Array.isArray(point.createdManagedFolderIds)
+        ? point.createdManagedFolderIds.slice(0, 10000).map((id) => normalizeText(id, 256)).filter(Boolean)
+        : [],
       bookmarks
     };
   }
@@ -524,7 +642,7 @@
     if (
       !payload
       || payload.format !== FORMAT
-      || normalizeNumber(payload.schemaVersion) !== SCHEMA_VERSION
+      || !ACCEPTED_SCHEMA_VERSIONS.has(normalizeNumber(payload.schemaVersion))
       || !Array.isArray(payload.restorePoints)
     ) {
       throw new Error('Invalid SmartFav restore file');
@@ -552,6 +670,9 @@
     analyzeBookmarks,
     createRestorePoint,
     appendExternalBookmarks,
+    withManagedFolderSnapshot,
+    withCreatedManagedFolderIds,
+    buildManagedFolderSnapshot,
     trimRestorePoints,
     getActiveRestorePoint,
     findRestorePoint,

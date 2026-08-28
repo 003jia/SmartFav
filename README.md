@@ -1,13 +1,13 @@
 # SmartFav 智能收藏夹
 
 <p align="center">
-  本地优先、AI 可选增强的 Chrome / Edge 书签整理插件。
+  <strong>不建总目录，安全整理你原有的浏览器收藏夹。</strong>
   <br>
-  A local-first bookmark organizer with optional AI, bilingual UI, browser sync, and layout backup.
+  本地优先 · AI 可选 · 原位归类 · 布局可恢复
 </p>
 
 <p align="center">
-  <a href="https://github.com/003jia/SmartFav/releases/download/v1.15.1/SmartFav-Edge-1.15.1.zip"><strong>下载 1.15.1</strong></a>
+  <a href="https://github.com/003jia/SmartFav/releases/download/v1.15.2/SmartFav-Edge-1.15.2.zip"><strong>下载 1.15.2</strong></a>
   ·
   <a href="#安装">安装说明</a>
   ·
@@ -18,11 +18,21 @@
   <a href="PRIVACY.md">隐私政策</a>
 </p>
 
+<p align="center">
+  <img src="docs/product-intro/promo/smartfav-promo-hero.png" alt="SmartFav 当前产品宣传图" width="100%">
+</p>
+
 ## 产品定位
 
-SmartFav 点击工具栏图标即可打开，不注入网页，也不创建独立窗口。它会根据当前网页的标题、网址、网站标签和描述建议分类；基础分类完全在浏览器本地运行，不要求注册账号或配置 API Key。
+SmartFav 是一款面向 Chrome / Edge 的本地优先书签整理扩展。它会根据网页标题、网址、网站标签和描述匹配分类规则，把新收藏和现有书签直接整理到书签栏中的分类目录，**不会额外创建 `SmartFav` 总收藏夹**。
 
-需要更智能的判断时，可以按需启用本机 Ollama、现成云服务，或填写兼容 OpenAI Chat Completions / Anthropic Messages 的接口地址、模型与 API Key。AI 始终是可选增强，不会阻断基础收藏流程。
+基础分类无需注册账号或配置 API Key，所有规则都可在浏览器本地运行。需要更智能的判断时，可以按需启用本机 Ollama 或兼容 OpenAI / Anthropic 协议的服务；AI 始终是可选增强，不会阻断收藏、分类和恢复流程。
+
+整理和同步默认关闭。开启整理前会建立布局还原点；SmartFav 只修改已经绑定的受管目录，不收编或改动用户自建的同名文件夹。
+
+<p align="center">
+  <img src="docs/product-intro/promo/smartfav-promo-features.png" alt="SmartFav 收藏、管理、分类功能介绍" width="100%">
+</p>
 
 ## 核心能力
 
@@ -48,33 +58,47 @@ SmartFav 点击工具栏图标即可打开，不注入网页，也不创建独�
 
 ### 浏览器收藏夹同步
 
-- SmartFav 收藏或删除时，可递归同步浏览器 `SmartFav / 多级路径`。
+- SmartFav 收藏或删除时，可递归同步浏览器书签栏中的“分类 / 多级路径”。
 - 浏览器新建星标后，可自动获取、分类并用系统通知提示目标文件夹。
 - 浏览器删除最后一条同网址书签时，对应 SmartFav 收藏会进入“最近删除”。
 - 开启同步后，手动调整的分类及书签顺序会写回浏览器收藏夹。
-- 在浏览器 `SmartFav / 分类` 间移动书签时，SmartFav 分类会实时跟随更新。
+- 在浏览器书签栏的受管分类间移动书签时，SmartFav 分类会实时跟随更新。
 - 批量整理和自动移动前可创建布局备份，支持预览、还原、JSON 导入与导出。
 
-同步和整理默认关闭。SmartFav 只在用户开启相应功能后读取或移动浏览器书签；排序写回仅移动已经存在的 SmartFav 受管项目，不创建空文件夹，也不改动 SmartFav 目录外的书签。
+同步和整理默认关闭。SmartFav 只在用户开启相应功能后读取或移动浏览器书签；新分类直接创建在书签栏顶层，排序写回仅移动已经绑定的受管项目，不创建总收藏夹，也不改动未受管目录。
+
+<p align="center">
+  <img src="docs/product-intro/promo/smartfav-promo-local-first.png" alt="SmartFav 本地优先、AI 可选与布局恢复" width="100%">
+</p>
+
+产品图示见：[SmartFav 产品图示](docs/product-intro/README.md)
 
 ## 下载
 
 当前仓库提供可直接用于 Edge / Chrome 开发者模式或扩展商店提交的安装包：
 
-- [`SmartFav-Edge-1.15.1.zip`](https://github.com/003jia/SmartFav/releases/download/v1.15.1/SmartFav-Edge-1.15.1.zip)：Manifest V3 扩展包。
+- [`SmartFav-Edge-1.15.2.zip`](https://github.com/003jia/SmartFav/releases/download/v1.15.2/SmartFav-Edge-1.15.2.zip)：Manifest V3 扩展包。
 - 公开仓库只保留当前版本安装包，不长期存放历史二进制文件。
 
 > 浏览器安全策略不允许把普通 ZIP 当作双击安装程序。GitHub 包适合开发者模式安装和商店提交；面向普通用户发布时，仍建议使用 Edge Add-ons 或 Chrome Web Store。
 
 ## 安装
 
-1. 下载 `SmartFav-Edge-1.15.1.zip` 并解压。
+1. 下载 `SmartFav-Edge-1.15.2.zip` 并解压。
 2. 打开 `edge://extensions/` 或 `chrome://extensions/`。
 3. 开启“开发者模式”。
 4. 点击“加载已解压的扩展程序”。
 5. 选择解压后包含 `manifest.json` 的目录。
 
 安装完成后，点击工具栏中的 SmartFav 图标即可打开插件。普通 `http://` 或 `https://` 网页可以收藏；`edge://`、`chrome://`、扩展商店和其他浏览器保护页面仍可查看已有收藏与设置，但浏览器不允许扩展读取或收藏这些页面。
+
+## 1.15.2 更新
+
+- 整理浏览器收藏夹时不再创建 `SmartFav` 总收藏夹，分类目录直接写入书签栏。
+- 只管理已绑定目录；遇到用户自建的同名目录会另建同名分类，不收编、不重命名、不移动或删除用户目录。
+- 顶层排序只维护受管分类之间的相对顺序，不争夺未受管书签与文件夹的位置。
+- 布局备份升级到 schema v2，记录受管目录快照；还原时只清理还原点明确记录为本次新建且已经为空的目录。
+- 历史 `SmartFav` 总目录继续兼容识别，但不会自动迁移或删除。
 
 ## 1.15.1 更新
 
@@ -90,7 +114,7 @@ SmartFav 点击工具栏图标即可打开，不注入网页，也不创建独�
 - 新增 `folderSchemaVersion: 2`，用稳定 `folderId` / `favoriteId` 表达任意深度的收藏夹树，旧版平铺数据首次启动时幂等迁移。
 - 主页和分类管理页改为逐级导航，支持新建子文件夹、重命名、同级排序、跨层移动和非空目录迁移删除。
 - 浏览器 `SmartFav` 子树现在递归双向对账：浏览器新增、移动、重命名、排序和删除会更新本地树，扩展重启后也会补齐离线变更。
-- 删除整个浏览器 `SmartFav` 根目录时保留本地数据；下次重新启用写入时可完整重建多级目录。
+- 删除受管书签栏目录时保留本地数据；下次重新启用写入时可按绑定和路径重建多级目录。已有旧版 `SmartFav` 目录只做兼容识别，不自动迁移。
 - 本地分类器对全部文件夹路径评分，父级规则每向上一层按 `0.35` 衰减；域名规则、直属命中和更深路径优先。
 - 新增 AI 整理建议预览，只允许建议移动收藏、创建子文件夹和补充关键词；未勾选应用前不修改任何数据，批量应用前自动建立布局还原点。
 - 无 API Key、AI 超时或 JSON 错误时仍保留本地分类，不影响收藏、移动和浏览器同步。
@@ -149,8 +173,8 @@ SmartFav 点击工具栏图标即可打开，不注入网页，也不创建独�
 ```bash
 find smartFav智能收藏夹 -name '*.js' -print0 | xargs -0 -n1 node --check
 node tests/verify-extension.js
-unzip -t dist/SmartFav-Edge-1.15.1.zip
-node tests/verify-release-package.js dist/SmartFav-Edge-1.15.1.zip
+unzip -t dist/SmartFav-Edge-1.15.2.zip
+node tests/verify-release-package.js dist/SmartFav-Edge-1.15.2.zip
 ```
 
-当前扩展共 18 个 JavaScript 文件。1.15.1 在 1.15.0 多级目录回归基础上，继续覆盖旧数据迁移、四层目录、同名目录冲突、递归浏览器双向同步、同网址新增/覆盖、AI 预览不落盘、恶意名称/未知 ID 拒绝、批量中断与还原入口，以及独立目录选择器的结构与导航原语等自动化回归。
+当前扩展共 18 个 JavaScript 文件。1.15.2 在既有多级目录回归基础上，继续覆盖无总目录写入、同名目录隔离、受管相对排序、旧总目录兼容、备份 schema v2、精确清理与绑定恢复等自动化回归。

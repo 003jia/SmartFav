@@ -49,8 +49,10 @@
       if (chrome.bookmarks && typeof chrome.bookmarks.getTree === 'function') {
         try {
           const point = await SmartFavBackup.createRestorePoint(
-            chrome.bookmarks,
-            'schema-v2-migration'
+          chrome.bookmarks,
+          'schema-v2-migration',
+          SmartFavBookmarks.getBoundFolderIds(raw.folders),
+          raw.folders
           );
           bookmarkRestorePoints = SmartFavBackup.trimRestorePoints([
             ...(raw.bookmarkRestorePoints || []),
@@ -310,9 +312,11 @@
       const language = settings.language
         || (chrome.i18n.getUILanguage().toLowerCase().startsWith('zh') ? 'zh_CN' : 'en');
       const fallback = SmartFavFolderTree.getFallbackFolder(state.folders, language);
+      // 受管范围 = 旧 SmartFav 根 ∪ 本地绑定的浏览器目录（新布局下分类直接挂在书签栏）。
       const structure = await SmartFavBookmarks.collectManagedStructure(
         chrome.bookmarks,
-        fallback ? fallback.name : (language === 'zh_CN' ? '其他' : 'Other')
+        fallback ? fallback.name : (language === 'zh_CN' ? '其他' : 'Other'),
+        state.folders
       );
       let folders = SmartFavFolderTree.normalizeFolders(state.folders);
       const browserToLocal = new Map();
@@ -412,9 +416,12 @@
       const boundFavoriteCount = favorites.filter((favorite) => favorite.browserBookmarkId).length;
       const suspiciousEmptyScan = boundFavoriteCount > 0 && structure.bookmarks.length === 0;
       if (structure.roots.length && !suspiciousEmptyScan) {
-        const managedBrowserFolderIds = new Set(
-          structure.folders.map((folder) => String(folder.browserFolderId))
-        );
+        // 受管目录 id 集合必须包含根节点本身：新布局下根级分类直接绑定在书签栏，
+        // 它们不在 structure.folders（那是根的 children），漏掉会被误判为"浏览器里找不到"而解绑。
+        const managedBrowserFolderIds = new Set([
+          ...structure.folders.map((folder) => String(folder.browserFolderId)),
+          ...structure.roots.map((root) => String(root.id))
+        ]);
         const managedBookmarkIds = new Set(
           structure.bookmarks.map((bookmark) => String(bookmark.id))
         );
@@ -535,7 +542,9 @@
       const normalizedIdentifier = String(identifier || '').trim();
       if (!normalizedIdentifier) return { status: 'invalid', removed: 0, browserRemoved: 0 };
 
-      const { settings, favorites, favoriteOrder, recentlyDeleted } = await getStoredState();
+      const state = await getStoredState();
+      const { settings, favorites, favoriteOrder, recentlyDeleted } = state;
+      let { folders } = state;
       const byId = favorites.some((item) => item.id === normalizedIdentifier);
       const removedFavorites = favorites.filter((item) => (
         byId ? item.id === normalizedIdentifier : item.url === normalizedIdentifier
@@ -560,7 +569,8 @@
           const browserResult = await SmartFavBookmarks.removeFavoriteRecord(
             favorite,
             settings,
-            getTrackedBookmarksApi()
+            getTrackedBookmarksApi(),
+            { folders }
           );
           if (browserResult.status === 'unavailable') {
             throw new Error('Browser favorites are unavailable');
@@ -598,6 +608,7 @@
       }
       return withBookmarkLayoutLock(async () => {
         const state = await getStoredState();
+        let folders = state.folders;
         const settings = settingsPatch
           ? { ...state.settings, ...settingsPatch }
           : state.settings;
@@ -645,10 +656,20 @@
               normalizedFavorite,
               settings,
               getTrackedBookmarksApi(),
-              { folders: state.folders }
+              {
+                folders,
+                beforeMove: async ({ createdFolders, createdManagedFolderIds }) => {
+                  const persisted = await persistPreparedBrowserFolders(
+                    folders,
+                    createdFolders,
+                    createdManagedFolderIds
+                  );
+                  folders = persisted.folders;
+                }
+              }
             );
             const boundFolders = applyBrowserFolderBindings(
-              state.folders,
+              folders,
               bookmark.createdFolders || []
             );
             if (bookmark.id) {
@@ -659,7 +680,7 @@
                 favorites: nextValues.favorites,
                 folders: boundFolders
               });
-            } else if (boundFolders !== state.folders) {
+            } else if (boundFolders !== folders) {
               await setStoredStateChecked({ folders: boundFolders });
             }
           } catch (error) {
@@ -751,13 +772,25 @@
             current,
             folders,
             settings,
-            getTrackedBookmarksApi()
+            getTrackedBookmarksApi(),
+            {
+              beforeMove: async ({ createdFolders, createdManagedFolderIds }) => {
+                const persisted = await persistPreparedBrowserFolders(
+                  folders,
+                  createdFolders,
+                  createdManagedFolderIds
+                );
+                folders = persisted.folders;
+              }
+            }
           );
           if (result.status !== 'ok') throw new Error(result.message || result.status);
           folders = applyBrowserFolderBindings(folders, [
             ...(result.createdFolders || []),
             { folderId: folder.id, browserFolderId: result.browserFolderId }
           ]);
+          // 先落盘目录绑定，再开始为收藏创建或移动浏览器书签。
+          await setStoredStateChecked({ folders });
         }
         for (const favorite of favorites) {
           let browserBookmarkId = favorite.browserBookmarkId || '';
@@ -781,13 +814,33 @@
                 favorite,
                 folders,
                 settings,
-                getTrackedBookmarksApi()
+                getTrackedBookmarksApi(),
+                {
+                  beforeMove: async ({ createdFolders, createdManagedFolderIds }) => {
+                    const persisted = await persistPreparedBrowserFolders(
+                      folders,
+                      createdFolders,
+                      createdManagedFolderIds
+                    );
+                    folders = persisted.folders;
+                  }
+                }
               )
             : await SmartFavBookmarks.writeFavorite(
                 favorite,
                 settings,
                 getTrackedBookmarksApi(),
-                { folders }
+                {
+                  folders,
+                  beforeMove: async ({ createdFolders, createdManagedFolderIds }) => {
+                    const persisted = await persistPreparedBrowserFolders(
+                      folders,
+                      createdFolders,
+                      createdManagedFolderIds
+                    );
+                    folders = persisted.folders;
+                  }
+                }
               );
           if (!['ok', 'created', 'updated'].includes(result.status)) {
             throw new Error(result.message || result.status);
@@ -838,7 +891,17 @@
               result.folder,
               folders,
               state.settings,
-              getTrackedBookmarksApi()
+              getTrackedBookmarksApi(),
+              {
+                beforeMove: async ({ createdFolders, createdManagedFolderIds }) => {
+                  const persisted = await persistPreparedBrowserFolders(
+                    folders,
+                    createdFolders,
+                    createdManagedFolderIds
+                  );
+                  folders = persisted.folders;
+                }
+              }
             );
             browserStatus = browserResult.status;
             folders = applyBrowserFolderBindings(folders, [
@@ -872,7 +935,17 @@
               result.folder,
               folders,
               state.settings,
-              getTrackedBookmarksApi()
+              getTrackedBookmarksApi(),
+              {
+                beforeMove: async ({ createdFolders, createdManagedFolderIds }) => {
+                  const persisted = await persistPreparedBrowserFolders(
+                    folders,
+                    createdFolders,
+                    createdManagedFolderIds
+                  );
+                  folders = persisted.folders;
+                }
+              }
             );
             browserStatus = browserResult.status;
             folders = applyBrowserFolderBindings(folders, [
@@ -913,7 +986,17 @@
               result.folder,
               folders,
               state.settings,
-              getTrackedBookmarksApi()
+              getTrackedBookmarksApi(),
+              {
+                beforeMove: async ({ createdFolders, createdManagedFolderIds }) => {
+                  const persisted = await persistPreparedBrowserFolders(
+                    folders,
+                    createdFolders,
+                    createdManagedFolderIds
+                  );
+                  folders = persisted.folders;
+                }
+              }
             );
             if (!['ok', 'disabled'].includes(browserResult.status)) return browserResult;
             browserMoved = browserResult.status === 'ok';
@@ -1024,6 +1107,7 @@
             }
             const removeResult = await SmartFavBookmarks.removeFolderNode(
               current,
+              state.folders,
               state.settings,
               getTrackedBookmarksApi()
             );
@@ -1264,7 +1348,17 @@
                 folder,
                 folders,
                 state.settings,
-                getTrackedBookmarksApi()
+                getTrackedBookmarksApi(),
+                {
+                  beforeMove: async ({ createdFolders, createdManagedFolderIds }) => {
+                    const persisted = await persistPreparedBrowserFolders(
+                      folders,
+                      createdFolders,
+                      createdManagedFolderIds
+                    );
+                    folders = persisted.folders;
+                  }
+                }
               );
               if (browserResult.status !== 'ok') throw new Error(browserResult.message || browserResult.status);
               folders = applyBrowserFolderBindings(folders, [
@@ -1278,7 +1372,17 @@
                 favorite,
                 folders,
                 state.settings,
-                getTrackedBookmarksApi()
+                getTrackedBookmarksApi(),
+                {
+                  beforeMove: async ({ createdFolders, createdManagedFolderIds }) => {
+                    const persisted = await persistPreparedBrowserFolders(
+                      folders,
+                      createdFolders,
+                      createdManagedFolderIds
+                    );
+                    folders = persisted.folders;
+                  }
+                }
               );
               if (!['ok', 'missing'].includes(browserResult.status)) {
                 throw new Error(browserResult.message || browserResult.status);
@@ -1365,7 +1469,9 @@
     }
 
     async function reclassifyFavoritesUnlocked() {
-      const { settings, folders, favorites } = await getStoredState();
+      const state = await getStoredState();
+      const { settings, favorites } = state;
+      let { folders } = state;
       let updated = 0;
       const reclassifiedAt = Date.now();
       const nextFavorites = favorites.map((favorite) => {
@@ -1404,7 +1510,17 @@
           nextFavorites,
           folders,
           settings,
-          getTrackedBookmarksApi()
+          getTrackedBookmarksApi(),
+          {
+            beforeMove: async ({ createdFolders, createdManagedFolderIds }) => {
+              const persisted = await persistPreparedBrowserFolders(
+                folders,
+                createdFolders,
+                createdManagedFolderIds
+              );
+              folders = persisted.folders;
+            }
+          }
         );
         browserMoved = browserResult.moved || 0;
         browserStatus = browserResult.status;
@@ -1424,7 +1540,11 @@
 
     async function ensureBookmarkRestorePointUnlocked(reason = 'automatic') {
       if (!chrome.bookmarks) throw new Error('Browser bookmarks are unavailable');
+      const state = await getStoredState();
       const { bookmarkRestorePoints } = await getStoredState();
+      // 还原点要携带当前受管目录绑定快照：新布局下受管目录直接挂在书签栏，
+      // 没有总根目录可按标题识别，必须靠 id 快照区分受管与用户目录。
+      const managedFolderIdSnapshot = [...SmartFavBookmarks.getBoundFolderIds(state.folders)];
       let point = SmartFavBackup.getActiveRestorePoint(bookmarkRestorePoints);
       let nextPoints;
 
@@ -1433,13 +1553,21 @@
         // 避免后续星标或新文件夹丢失它们各自的原始位置。
         point = await SmartFavBackup.appendExternalBookmarks(
           chrome.bookmarks,
-          point
+          point,
+          null,
+          managedFolderIdSnapshot,
+          state.folders
         );
         nextPoints = SmartFavBackup.trimRestorePoints(
           bookmarkRestorePoints.map((item) => item.id === point.id ? point : item)
         );
       } else {
-        point = await SmartFavBackup.createRestorePoint(chrome.bookmarks, reason);
+        point = await SmartFavBackup.createRestorePoint(
+          chrome.bookmarks,
+          reason,
+          managedFolderIdSnapshot,
+          state.folders
+        );
         nextPoints = SmartFavBackup.trimRestorePoints([
           ...bookmarkRestorePoints,
           point
@@ -1452,6 +1580,44 @@
         point,
         summary: SmartFavBackup.summarizeRestorePoint(point),
         points: nextPoints
+      };
+    }
+
+    // 把一次写入事务中新建的浏览器目录 id 追加到活动还原点。
+    // 还原时只清理这些有精确创建证据的目录，且仅当它们为空。
+    async function appendCreatedManagedFolderIdsToActivePoint(browserFolderIds) {
+      const { bookmarkRestorePoints } = await getStoredState();
+      const active = SmartFavBackup.getActiveRestorePoint(bookmarkRestorePoints);
+      if (!active) return;
+      const nextPoints = bookmarkRestorePoints.map((item) => (
+        item.id === active.id
+          ? SmartFavBackup.withCreatedManagedFolderIds(item, browserFolderIds)
+          : item
+      ));
+      await setStoredStateChecked({ bookmarkRestorePoints: nextPoints });
+    }
+
+    async function persistPreparedBrowserFolders(folders, createdFolders, createdManagedFolderIds) {
+      const boundFolders = applyBrowserFolderBindings(folders, createdFolders || []);
+      const { bookmarkRestorePoints } = await getStoredState();
+      const active = SmartFavBackup.getActiveRestorePoint(bookmarkRestorePoints);
+      const nextPoints = active && Array.isArray(createdManagedFolderIds)
+        && createdManagedFolderIds.length
+        ? bookmarkRestorePoints.map((item) => (
+          item.id === active.id
+            ? SmartFavBackup.withCreatedManagedFolderIds(item, createdManagedFolderIds)
+            : item
+        ))
+        : bookmarkRestorePoints;
+      await setStoredStateChecked({
+        folders: boundFolders,
+        bookmarkRestorePoints: nextPoints
+      });
+      return {
+        folders: boundFolders,
+        restorePoint: SmartFavBackup.summarizeRestorePoint(
+          SmartFavBackup.getActiveRestorePoint(nextPoints)
+        )
       };
     }
 
@@ -1536,18 +1702,62 @@
       };
     }
 
+    async function recoverImportedFolderBindings(folders, points) {
+      let nextFolders = Array.isArray(folders) ? folders : [];
+      const snapshots = (points || []).flatMap((point) => point.managedFoldersSnapshot || []);
+      if (!snapshots.length || !chrome.bookmarks) return nextFolders;
+      const root = await SmartFavBookmarks.resolveBookmarksBarRoot(chrome.bookmarks);
+      if (!root) return nextFolders;
+      const byLocalId = new Map(nextFolders.map((folder) => [String(folder.id), folder]));
+      const claimed = new Set(
+        nextFolders
+          .map((folder) => String(folder.browserFolderId || ''))
+          .filter(Boolean)
+      );
+      for (const snapshot of snapshots) {
+        const localId = String(snapshot.localFolderId || '');
+        if (!localId || !byLocalId.has(localId)) continue;
+        const browserId = String(snapshot.browserFolderId || '');
+        if (!browserId || claimed.has(browserId)) continue;
+        const node = await SmartFavBookmarks.findFolderById(chrome.bookmarks, browserId);
+        if (!node) continue;
+        const local = byLocalId.get(localId);
+        const parentLocal = local.parentId ? byLocalId.get(String(local.parentId)) : null;
+        const expectedParentId = parentLocal && parentLocal.browserFolderId
+          ? String(parentLocal.browserFolderId)
+          : String(root.id);
+        if (String(node.parentId || '') !== expectedParentId) continue;
+        nextFolders = nextFolders.map((folder) => (
+          String(folder.id) === localId
+            ? { ...folder, browserFolderId: browserId }
+            : folder
+        ));
+        byLocalId.set(localId, { ...local, browserFolderId: browserId });
+        claimed.add(browserId);
+      }
+      return nextFolders;
+    }
+
     function importBookmarkRestorePoints(payload) {
       return withBookmarkLayoutLock(async () => {
         const importedPoints = SmartFavBackup.parseImportPayload(payload);
-        const { bookmarkRestorePoints } = await getStoredState();
+        const { bookmarkRestorePoints, folders } = await getStoredState();
         const nextPoints = SmartFavBackup.mergeRestorePoints(
           bookmarkRestorePoints,
           importedPoints
         );
-        await setStoredStateChecked({ bookmarkRestorePoints: nextPoints });
+        const nextFolders = await recoverImportedFolderBindings(folders, importedPoints);
+        await setStoredStateChecked({
+          bookmarkRestorePoints: nextPoints,
+          folders: nextFolders
+        });
         return {
           status: 'ok',
           imported: importedPoints.length,
+          bindingsRecovered: nextFolders.filter((folder) => (
+            !folders.some((previous) => previous.id === folder.id
+              && previous.browserFolderId === folder.browserFolderId)
+          )).length,
           points: nextPoints.map(SmartFavBackup.summarizeRestorePoint),
           activePoint: SmartFavBackup.summarizeRestorePoint(
             SmartFavBackup.getActiveRestorePoint(nextPoints)
@@ -1572,7 +1782,8 @@
         return SmartFavBookmarks.syncManagedOrder(
           order,
           settings,
-          getTrackedBookmarksApi()
+          getTrackedBookmarksApi(),
+          { folders }
         );
       });
     }
@@ -1584,6 +1795,7 @@
           favorites,
           favoriteOrder
         } = await getStoredState();
+        let { folders } = await getStoredState();
         const localResult = SmartFavOrder.moveFavoriteAcrossCategories(
           favorites,
           favoriteOrder,
@@ -1598,11 +1810,6 @@
           };
         }
 
-        await setStoredStateChecked({
-          favorites: localResult.favorites,
-          favoriteOrder: localResult.favoriteOrder
-        });
-
         let browserResult = {
           status: settings.browserBookmarksEnabled ? 'missing' : 'disabled',
           moved: 0,
@@ -1615,7 +1822,18 @@
               url,
               targetCategory,
               settings,
-              getTrackedBookmarksApi()
+              getTrackedBookmarksApi(),
+              {
+                folders,
+                beforeMove: async ({ createdFolders, createdManagedFolderIds }) => {
+                  const persisted = await persistPreparedBrowserFolders(
+                    folders,
+                    createdFolders,
+                    createdManagedFolderIds
+                  );
+                  folders = persisted.folders;
+                }
+              }
             );
           } catch (error) {
             browserResult = {
@@ -1627,6 +1845,13 @@
             };
           }
         }
+
+        // 浏览器移动事件可能同步回流；最终本地分类写回必须放在浏览器操作之后，
+        // 避免事件处理器用旧父目录把刚完成的跨分类更新覆盖掉。
+        await setStoredStateChecked({
+          favorites: localResult.favorites,
+          favoriteOrder: localResult.favoriteOrder
+        });
 
         return {
           status: 'ok',
@@ -1643,14 +1868,16 @@
       });
     }
 
-    // 整理浏览器收藏夹：读取全部书签 → 本地分类 → 导入 SmartFav 分类；
-    // 仅当"允许整理浏览器收藏夹"开启时才把书签移动进 SmartFav/分类 文件夹
+    // 整理浏览器收藏夹：读取全部书签 → 本地分类 → 导入书签栏分类；
+    // 仅当"允许整理浏览器收藏夹"开启时才把书签移动进书签栏分类文件夹
     function organizeBrowserBookmarks() {
       return withBookmarkLayoutLock(organizeBrowserBookmarksUnlocked);
     }
 
     async function organizeBrowserBookmarksUnlocked() {
-      const { settings, folders, favorites, favoriteOrder } = await getStoredState();
+      const state = await getStoredState();
+      const { settings, favorites, favoriteOrder } = state;
+      let { folders } = state;
       if (!chrome.bookmarks) return { status: 'unavailable' };
       let restorePoint = null;
       if (settings.bookmarkOrganizeEnabled) {
@@ -1666,7 +1893,19 @@
           currentSettings,
           folders
         ),
-        { folders }
+        {
+          folders,
+          // 目录创建完成后、任何书签移动前，先把绑定和清理凭据一次性落盘。
+          beforeMove: async ({ createdFolders, createdManagedFolderIds }) => {
+            const persisted = await persistPreparedBrowserFolders(
+              folders,
+              createdFolders,
+              createdManagedFolderIds
+            );
+            folders = persisted.folders;
+            restorePoint = persisted.restorePoint;
+          }
+        }
       );
       if (result.status !== 'ok') return result;
 
@@ -1736,21 +1975,28 @@
     }
 
     // 自动获取浏览器收藏：用户点击收藏星标后自动识别、分类；
-    // 开启整理后，新增星标也会按同网址模式自动移动或覆盖到 SmartFav/分类
+    // 开启整理后，新增星标也会按同网址模式自动移动或覆盖到书签栏分类
     async function handleBookmarkCreated(id, node) {
       if (!node) return;
       if (!node.url) {
-        if (chrome.bookmarks && await SmartFavBookmarks.isInsideSmartFavFolder(chrome.bookmarks, node)) {
+        const { folders } = await getStoredState();
+        if (
+          chrome.bookmarks
+          && await SmartFavBookmarks.isInsideSmartFavFolder(chrome.bookmarks, node, folders)
+        ) {
           await handleBookmarkTreeChanged();
         }
         return;
       }
-      const { settings, folders, favorites, favoriteOrder, recentlyDeleted } = await getStoredState();
+      const state = await getStoredState();
+      const { settings, favorites, favoriteOrder, recentlyDeleted } = state;
+      let { folders } = state;
       const shouldCapture = Boolean(settings.bookmarkAutoCaptureEnabled);
       const shouldOrganize = Boolean(settings.bookmarkOrganizeEnabled);
       if (!shouldCapture && !shouldOrganize) return;
       if (!chrome.bookmarks) return;
-      if (await SmartFavBookmarks.isInsideSmartFavFolder(chrome.bookmarks, node)) return;
+      // 受管范围 = 本地绑定目录 ∪ 旧 SmartFav 根；扩展自己写入的星标不重复采集。
+      if (await SmartFavBookmarks.isInsideSmartFavFolder(chrome.bookmarks, node, folders)) return;
 
       const suggestion = SmartFavClassifier.classifyFolders(
         { title: node.title || node.url, url: node.url, description: '' },
@@ -1799,12 +2045,34 @@
         // 新增星标属于一次浏览器布局变更，必须先把当前外部书签
         // （包括刚创建的这条）补进活动还原点。
         await ensureBookmarkRestorePointUnlocked('auto-capture');
-        await SmartFavBookmarks.placeBookmarkInFolder(
-          getTrackedBookmarksApi(),
-          id,
-          suggestion.folderId,
-          folders
-        );
+        const placementOptions = {
+          beforeMove: async ({ createdFolders, createdManagedFolderIds }) => {
+            const persisted = await persistPreparedBrowserFolders(
+              folders,
+              createdFolders,
+              createdManagedFolderIds
+            );
+            folders = persisted.folders;
+          }
+        };
+        const placed = suggestion.folderId && folders.some((folder) => folder.id === suggestion.folderId)
+          ? await SmartFavBookmarks.placeBookmarkInFolder(
+            getTrackedBookmarksApi(),
+            id,
+            suggestion.folderId,
+            folders,
+            placementOptions
+          )
+          : await SmartFavBookmarks.placeBookmarkInCategory(
+            getTrackedBookmarksApi(),
+            id,
+            suggestion.category,
+            folders,
+            placementOptions
+          );
+        if (!placed || !['moved', 'ok'].includes(placed.status)) {
+          throw new Error(placed && placed.message ? placed.message : 'Browser bookmark move failed');
+        }
         if (settings.bookmarkWriteMode !== 'add' && shouldCapture) {
           // 去重会永久删除同网址的其他书签。只在「自动采集」开启时才做：
           // 那时本地已有这条收藏的记录，删除是可追溯的。
@@ -1813,7 +2081,8 @@
           await SmartFavBookmarks.deduplicateManagedUrl(
             getTrackedBookmarksApi(),
             favorite.url,
-            id
+            id,
+            { folders }
           );
         }
       }
