@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>SmartFav UI vNext - Conservative Prototype</title>
+<style>
+:root{
+ color-scheme:light;
+ --popup-width:360px;
+ --popup-height:580px;
+ --body-bg-desktop:#c8ced7;
+ --frame-shadow:0 22px 64px rgba(16,24,38,.28);
+
+ --body-bg:linear-gradient(180deg,#eef2f7,#e2e9f1);
+ --shell-bg:rgba(248,250,253,.28);
+ --surface:rgba(255,255,255,.14);
+ --surface-soft:rgba(247,249,252,.34);
+ --overlay-surface:rgba(255,255,255,.46);
+
+ --text:#18202a;
+ --muted:#56606b;
+ --line:rgba(121,139,164,.25);
+ --control-line:rgba(110,130,158,.26);
+ --focus-ring:rgba(37,99,235,.22);
+
+ --primary:#2563eb;
+ --primary-hover:#1d4ed8;
+ --primary-contrast:#fff;
+ --primary-soft:rgba(219,234,254,.48);
+
+ --success:#0f766e;
+ --success-soft:rgba(224,247,242,.42);
+ --success-line:rgba(15,118,110,.2);
+
+ --danger:#b42318;
+ --danger-text:#b91d12;
+ --danger-soft:rgba(255,237,235,.4);
+
+ --tag-bg:rgba(239,246,255,.5);
+ --tag-line:rgba(96,132,196,.27);
+ --tag-text:#315aaf;
+}
+:root[data-mode=dark]{
+ color-scheme:dark;
+ --body-bg-desktop:#0b0e13;
+ --body-bg:linear-gradient(180deg,#111725,#090e15);
+ --shell-bg:rgba(17,23,33,.45);
+ --surface:rgba(24,31,43,.42);
+ --surface-soft:rgba(36,46,60,.56);
+ --overlay-surface:rgba(19,26,37,.92);
+
+ --text:#f6f8fb;
+ --muted:#aab4c3;
+ --line:rgba(203,213,225,.16);
+ --control-line:rgba(203,213,225,.2);
+
+ --success:#6ee7d2;
+ --success-soft:rgba(13,148,136,.24);
+ --danger:#fda4a0;
+ --danger-soft:rgba(160,40,32,.32);
+
+ --tag-bg:rgba(68,100,163,.35);
+ --tag-line:rgba(125,164,255,.3);
+ --tag-text:#bed0ff;
+}
+* {box-sizing:border-box; margin:0; padding:0; }
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Inter,Arial,sans-serif;-webkit-font-smoothing:antialiased;background:var(--body-bg-desktop);display:flex;flex-direction:column;align-items:center;padding:36px 10px;color:var(--text);line-height:1.5;font-size:13px;min-height:100vh;}
+h1.outer-title{font-weight:700;margin-bottom:.2em;text-align:center;font-size:clamp(22px,4vw,28px);letter-spacing:-.015em;}
+p.note{color:#6a7483;text-align:center;max-width:540px;margin-bottom:22px;line-height:1.55;}
+.controls{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin-bottom:20px;position:sticky;top:10px;z-index:50;background:rgba(248,250,253,.86);backdrop-filter:blur(12px);padding:8px;border-radius:999px;box-shadow:0 4px 16px rgba(0,0,0,.08);}
+[data-mode=dark] .controls{background:rgba(13,18,26,.85);color:var(--text); box-shadow:0 4px 16px rgba(0,0,0,.35)}
+.btn-pill{border:1px solid var(--control-line);background:transparent;color:inherit;padding:7px 13px;border-radius:999px;cursor:pointer;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:5px;transition:all .15s ease;}
+.btn-pill:hover:not(.active){background:var(--tag-bg);border-color:var(--tag-line); color:var(--tag-text)}
+.btn-pill.active{background:var(--primary);border-color:var(--primary);color:#fff;}
+.device{width:var(--popup-width);height:var(--popup-height);overflow:hidden;border-radius:18px;background:var(--body-bg);box-shadow:var(--frame-shadow); position:relative; display:flex; justify-content:center; align-items:flex-start;}]
+.app-shell{ width:100%;height:100%; background:var(--shell-bg); backdrop-filter:blur(18px) saturate(145%); border-radius:inherit; overflow:hidden; border:1px solid var(--shell-border,rgba(200,210,220,.42)); display:flex; flex-direction:column; isolation:isolate;}
+header{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px; min-height:54px;padding:9px 14px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,var(--overlay-surface)80%, transparent);}
+.brand-block{display:flex;align-items:center;gap:9px;min-width:0;}
+.logo{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,var(--primary),#60a5fa); display:grid;place-content:center;color:#fff;font-size:11px;font-weight:800;flex:none;}
+.brand-copy{min-width:0}.brand{font-size:14px;font-weight:700; letter-spacing:-.018em;white-space:nowrap;}.caption{margin-top:-2px;color:var(--muted);font-size:11px;}
+.header-actions{display:flex;gap:4px;align-items:center;}
+.icon-btn{width:30px;height:30px;border-radius:8px;border:0;background:transparent;color:var(--muted);cursor:pointer;display:grid;place-content:center;font-size:14px; transition:background .12s,color .12s;}
+.icon-btn:hover{background:var(--surface-soft);color:var(--text);}]
+.text-btn{border:0;background:transparent;color:var(--muted);font-size:12px;padding:5px 8px;border-radius:6px;cursor:pointer; font-weight:500; white-space:nowrap;}
+.text-btn:hover{background:var(--surface-soft);color:var(--text);}
+.scrollable-pane{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scroll-behavior:smooth;padding-inline:14px;}
+.scrollable-pane::-webkit-scrollbar{width:7px;}
+.scrollable-pane::-webkit-scrollbar-thumb{border-radius:999px;border:2px solid transparent;background-clip:content-box;background:var(--control-line);}
+.view{padding-block:14px;display:flex;flex-direction:column; gap: var(--space-md);animation:fadeIn .2s ease-out forwards;}
+@keyframes fadeIn{from{opacity:.65;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}\}.hidden{display:none !important;}
+.surface-tile{border:1px solid var(--line);border-radius:12px;background:var(--surface-soft);transition:border-color .12s, transform .12s ease-in-out,border-color .15s,background .15s;}
+.tile-row{touch-action:manipulation;user-select:none; outline-offset:-2px;; cursor:pointer;outline-offset:-2px;border-color:transparent;):hover,:focus-visible){border-color:var(--tag-line);background:var(--tag-bg);box-shadow:0 0 0 2px var(--focus-ring);}}}
+.tiny-label{text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-size:10px;font-weight:600;}
+.page-preview{border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:calc(var(--space-sm)/2);}
+.hint-dot{width:10px;height:10px;border-radius:50%;background:currentColor;}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;font-size:10px;font-weight:700;flex-shrink:0;}
+.status-local{background:var(--success-soft);color:var(--success);border:1px solid var(--success-line);}
+.classification-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;}
+select,input[type=text],input[type=file],button{border-radius:8px;font-family:inherit;}
+.select-wrap{position:relative;display:block;}.select-wrap select{cursor:pointer;width:100%;appearance:none;-webkit-appearance:none;min-height:40px;padding:0 32px 0 12px;border:1px solid var(--control-line);background:var(--surface-soft);color:var(--text);font-size:13px;font-weight:600;border-radius:10px;}
+.select-wrap::after{content:"";position:absolute;right:13px;top:50%;width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-70%) rotate(45deg);pointer-events:none;}
+.row-with-tool{display:flex;gap:8px;align-items:center; margin-top:6px;}
+.tool-icon{width:32px;height:32px;flex:none;border:1px solid var(--control-line);background:var(--surface-soft);color:var(--muted);border-radius:9px;display:grid;place-content:center;cursor:pointer;font-size:15px;transition:all .15s;}}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px; max-height:58px; overflow:hidden;}
+.tag{display:inline-flex;align-items:center;padding:4px 8px;border:1px solid var(--tag-line);border-radius:6px;background:var(--tag-bg);color:var(--tag-text);font-size:11px;word-break:break-all;}
+.more-tag{background:transparent;border-style:dashed;color:var(--muted);}
+.inline-option{margin-top:8px; display:flex; align-items:center; gap:7px; cursor:pointer; color:var(--text);font-size:12px; flex-wrap:wrap;}.inline-option small{color:var(--muted);margin-left:2px;}
+.checkbox{width:16px;height:16px;border:1px solid var(--muted);border-radius:4px;background:var(--surface-soft);accent-color:var(--primary);}
+.action-primary{width:100%;min-height:40px;border:0;border-radius:10px;background:linear-gradient(180deg,var(--primary),var(--primary-hover));color:#fff;font-weight:700;font-size:13px;cursor:pointer;transition:filter .15s;box-shadow:0 1px 2px rgba(37,99,235,.25);}.action-primary:hover{filter:brightness(.95);}
+.section-head{display:flex;justify-content:space-between;align-items:center;margin-top:4px;}.section-head h2{font-size:13px;}.link-blue{color:var(--primary);font-size:11px;background:transparent;border:0;cursor:pointer;}
+.list-gap{display:flex;flex-direction:column;gap:8px;}
+.home-nav-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 13px;min-height:52px;background:var(--surface-soft);border:1px solid var(--line);border-radius:12px;cursor:pointer;text-align:left;}.home-nav-item span:first-child{display:grid;gap:2px;}.home-nav-item strong{font-size:12px;}.home-nav-item small{color:var(--muted);font-size:11px;}.chevron{color:var(--muted);font-size:16px;}
+.backbar{padding:6px 0 10px;border-bottom:1px solid var(--line);margin-bottom:2px;}
+.intro p{color:var(--muted);font-size:11px; margin-top:3px;}.intro h1{font-size:14px;}
+.tabs-bar{display:flex;gap:4px;background:var(--surface);padding:4px;border-radius:999px;border:1px solid var(--line);width:fit-content;margin-left:auto;}
+.tab-chip{padding:4px 9px;border-radius:999px;font-size:11px;border:0;background:transparent;color:var(--muted);cursor:pointer;font-family:inherit;}.tab-chip.active{background:var(--primary);color:#fff;}
+.horizontal-strip{display:flex;gap:8px;overflow-x:auto; scrollbar-width:none;padding-bottom:4px;}
+.horizontal-strip::-webkit-scrollbar{display:none;}
+.mini-card{flex:0 0 auto; width:128px; padding:10px; border-radius:10px;}
+.folder-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px;}
+.folder-item{padding:11px;min-height:66px; display:flex; flex-direction:column; justify-content:center;gap:4px;}
+.folder-count{align-self:flex-end;padding:3px 7px;border-radius:999px;background:var(--surface-soft);color:var(--muted);font-size:10px;font-weight:700;border:1px solid var(--control-line);}
+.favorite-card{display:flex;align-items:stretch;overflow:hidden;min-height:56px;}
+.favorite-main{flex:1;display:flex;align-items:center;gap:10px;padding:10px 12px; text-decoration:none;color:inherit;outline:none;}
+.favorite-favicon{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-content:center;background:var(--surface);border:1px solid var(--control-line);font-size:15px;}
+.favorite-meta h3{font-size:12px;font-weight:600; white-space:normal; line-clamp:2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2; overflow:hidden;}.favorite-meta span{color:var(--muted);font-size:10px;}
+.favorite-actions{border-left:1px solid var(--line);display:flex;flex-direction:column;width:46px;}.action-cell{flex:1;display:grid;place-content:center;background:transparent;border:0;color:var(--muted);font-size:10px;cursor:pointer;}.action-cell+.action-cell{border-top:1px solid var(--line);}.action-cell.move{color:var(--primary);}.action-cell.delete{color:var(--danger-text);}[data-mode=dark].action-cell.delete{color:#ffbdbd;}}
+.input-group{display:flex;gap:7px;margin-top:8px;}.input-field{flex:1;min-height:36px;border:1px solid var(--control-line);border-radius:8px;background:var(--surface-soft);color:var(--text);padding:0 10px;font-size:12px;}.btn-secondary{flex:none;height:36px;padding:0 14px;border:1px solid var(--tag-line);background:var(--tag-bg);color:var(--tag-text);border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;}
+details.details-panel summary{cursor:pointer;list-style:none; color:var(--primary);font-size:12px;font-weight:600;padding:9px 10px;background:var(--surface);border:1px solid var(--line);border-radius:10px;display:flex;justify-content:space-between;align-items:center;}.details-panel[open]>summary{border-radius:10px 10px 0 0;border-bottom-style:dashed;}.details-body{border:1px solid var(--line);border-top:none;border-radius:0 0 10px 10px;padding:10px;display:flex;flex-direction:column;gap:10px;}.details-body>*+*{border-top:1px dashed var(--line);padding-top:8px;}.details-body button{align-self:flex-start;padding:7px 11px;border:1px solid var(--primary);background:transparent;color:var(--primary);border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;}
+details.ai-hint small{font-size:11px;color:var(--muted);line-height:1.45;}
+.rule-item{padding:11px 12px;display:flex;flex-direction:column;gap:6px;}
+.rule-header{display:flex;align-items:center;gap:8px;justify-content:space-between;}.rule-name{font-weight:700;font-size:12px;}.rule-kws{color:var(--muted);font-size:11px; word-break:break-all;}.rule-actions{display:flex;gap:6px;margin-top:2px;}.rule-actions button{padding:4px 8px;font-size:11px;border:1px solid var(--control-line);background:var(--surface);border-radius:6px;color:var(--muted);cursor:pointer;}
+.settings-intro{border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:2px;}
+.group-card{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface-soft);margin-bottom:10px;}.group-card h3{font-size:12px;font-weight:700;margin-bottom:8px;}.setting-row{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px; }.setting-row + .setting-row{border-top:1px solid var(--line);margin-top:8px;padding-top:8px;}.label-stack{display:grid;gap:1px;}.label-stack small{color:var(--muted);font-size:11px;}
+toggle-switch appearance toggler styled checkbox.
+.toggle-checkbox{width:42px;height:22px;appearance:none;-webkit-appearance:none;border-radius:999px;background:var(--control-line);position:relative;cursor:pointer;flex:none;}.toggle-checkbox:checked{background:var(--primary);}.toggle-checkbox:after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s;}.toggle-checkbox:checked:after{transform:translateX(20px);}
+sub-fields{border-left:2px solid var(--control-line);padding-left:10px;margin-left:4px;margin-top:8px;}.sub-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0;color:var(--text);font-size:12px;}.indent-check{display:flex;align-items:center;gap:6px;}.indented-note{color:var(--muted);font-size:11px;margin-top:3px;}
+.backup-status-bar{display:flex;gap:8px;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;}.backup-status-bar>span:first-child{display:grid;gap:1px;}.badge{padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;background:var(--success-soft);color:var(--success);}
+</style>
+</head>
+<body>
+<h1 class="outer-title">SmartFav UI Redesign vNext · 保守版方案预览</h1>
+<p class="note">下面是一台模拟的扩展弹窗。你可以切换四屏，也可以点击 🌙 / ☀️ 看明暗主题效果。<br/>这是高保真布局原型，按钮不一定都绑定真实逻辑。</p>
+<div class="controls">
+  <span style="font-size:12px;color:#798392"><strong>视图：</strong></span>
+  <button class="btn-pill active" onclick="setView('home')">首页保存</button>
+  <button class="btn-pill" onclick="setView('favorites')">我的收藏</button>
+  <button class="btn-pill" onclick="setView('categories')">分类管理</button>
+  <button class="btn-pill" onclick="setView('settings')">设置</button>
+  <div style="width:1px;height:20px;background:var(--control-line)"></div>
+  <button id="themeBtn" class="icon-btn" title="切深浅色" aria-label="switch theme" style="width:auto;padding:0 8px">🌙</button>
+</div>
+
+<div class="device">
+<main class="app-shell">
+  <header>
+    <div class="brand-block">
+      <div class="logo">S</div>
+      <div class="brand-copy">
+        <div class="brand">SmartFav</div>
+        <div class="caption" id="pageCaption">收藏当前网页</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" title="Switch language" aria-label="语言">中</button>
+      <button class="icon-btn" id="innerThemeBtn" title="theme" aria-label="模式">🌙</button>
+      <button class="icon-btn" id="settingsHeaderBtn" title="设置" aria-label="打开设置" style="font-size:15px">☰</button>
+    </div>
+  </header>
+
+  <!-- HOME VIEW -->
+  <section class="view scrollable-pane home-view">
+    <article class="page-preview tile-row surface-tile" style="padding:13px">
+      <div>
+        <div class="tiny-label">当前网页</div>
+        <h2 style="font-size:14px;font-weight:700;margin:3px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">openai/codex · GitHub</h2>
+        <p style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">github.com/openai/codex</p>
+      </div>
+    </article>
+
+    <section>
+      <div class="classification-head">
+        <span class="tiny-label">保存到</span>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span class="pill status-local"><span class="hint-dot"></span>本地规则</span>
+          <span class="pill status-local" style="opacity:.9">匹配度 92%</span>
+          <span class="tool-icon" title="AI 优化分类" role="button">✨</span>
+        </div>
+      </div>
+      <div class="row-with-tool">
+        <div class="select-wrap"><select><option>💻 工作资源 — GitHub、开发文档相关</option></select></div>
+      </div>
+      <small style="color:var(--muted);font-size:11px;display:block;margin-top:5px">命中：标题含 codex，域名 github.com 已加入工作规则</small>
+
+      <div class="tags">
+        <span class="tag">github</span><span class="tag">codex</span><span class="tag">ai agent</span><span class="tag">developer-tools</span><span class="more-tag tag">+3</span>
+      </div>
+
+      <label class="inline-option">
+        <input type="checkbox" checked class="checkbox" />
+        <span>记住这个网站的分类 <small>(github.com → 工作资源)</small></span>
+      </label>
+    </section>
+
+    <footer style="display:flex;align-items:center;justify-content:center">
+      <button class="action-primary">收藏网页</button>
+    </footer>
+    <p style="color:var(--muted);font-size:11px;text-align:center;margin-top:-4px">ⓘ 分类在浏览器本地完成，不会发送网页内容</p>
+
+    <nav class="list-gap" style="margin-top:auto; padding-bottom:4px;">
+      <button class="home-nav-item tile-row surface-tile">
+        <span>
+          <strong>我的收藏</strong>
+          <small>47 条收藏 · 6 个目录</small>
+        </span>
+        <span class="chevron">›</span>
+      </button>
+      <button class="home-nav-item tile-row surface-tile">
+        <span>
+          <strong>分类文件夹</strong>
+          <small>6 个分类</small>
+        </span>
+        <span class="chevron">›</span>
+      </button>
+    </nav>
+  </section>
+
+  <!-- FAVORITES VIEW -->
+  <section class="view scrollable-pane favorites-view hidden">
+    <div class="backbar">
+      <button class="link-blue" style="display:inline-flex;align-items:center;gap:4px;font-weight:600">‹ 返回主页</button>
+    </div>
+    <div class="intro section-head" style="align-items:flex-start">
+      <div>
+        <h1>我的收藏</h1>
+        <p>47 条收藏 · 6 个一级目录</p>
+      </div>
+      <div class="tabs-bar">
+        <button class="tab-chip active">全部</button>
+        <button class="tab-chip">回收站 2</button>
+      </div>
+    </div>
+    <section>
+      <div class="section-head" style="margin-top:8px">
+        <h2>最近添加</h2>
+        <button class="link-blue">查看全部 ›</button>
+      </div>
+      <div class="horizontal-strip" style="margin-top:8px">
+        <div class="mini-card surface-tile">
+          <div class="tiny-label">dev</div>
+          <strong style="font-size:12px;display:block;line-height:1.3;marginTop:4px">React Official Docs</strong>
+        </div>
+        <div class="mini-card surface-tile">
+          <div class="tiny-label">work</div>
+          <strong style="font-size:12px;display:block;line-height:1.3;margin-top:4px">Linear Team Issues</strong>
+        </div>
+        <div class="mini-card surface-tile">
+          <div class="tiny-label">read</div>
+          <strong style="font-size:12px;display:block;line-height:1.3;margin-top:4px">ByteByteGo Newsletter</strong>
+        </div>
+      </div>
+    </section>
+    <section>
+      <div class="section-head"><h2>浏览目录</h2></div>
+      <div class="folder-grid">
+        <button class="folder-item surface-tile tile-row">
+          <strong style="font-size:12px">💻 dev</strong><span class="folder-count">18</span>
+        </button>
+        <button class="folder-item surface-tile tile-row">
+          <strong style="font-size:12px">📝 work</strong><span class="folder-count">12</span>
+        </button>
+        <button class="folder-item surface-tile tile-row">
+          <strong style="font-size:12px">📚 read</strong><span class="folder-count">9</span>
+        </button>
+        <button class="folder-item surface-tile tile-row">
+          <strong style="font-size:12px">🏠 life</strong><span class="folder-count">5</span>
+        </button>
+      </div>
+    </section>
+    <section>
+      <div class="section-head"><h2>精选列表（未分组）</h2></div>
+      <div class="list-gap">
+        <article class="favorite-card surface-tile">
+          <a href="#" class="favorite-main tile-row" tabindex="0">
+            <span class="favorite-favicon">▣</span>
+            <div class="favorite-meta">
+              <h3>The Product-Minded Engineer</h3>
+              <span>engineeringmanagement.com · read</span>
+            </div>
+          </a>
+          <aside class="favorite-actions">
+            <button class="action-cell move" title="移动到其他目录">移</button>
+            <button class="action-cell delete" title="删除">删</button>
+          </aside>
+        </article>
+      </div>
+    </section>
+  </section>
+
+  <!-- CATEGORIES VIEW -->
+  <section class="view scrollable-pane categories-view hidden">
+    <div class="backbar"><button class="link-blue" style="font-weight:600">‹ 返回主页</button></div>
+    <div class="intro settings-intro">
+      <h1>分类文件夹</h1>
+      <p>调整关键词后点「应用」，会重新检查并更新已有书签归属。</p>
+    </div>
+    <form class="input-group">
+      <input type="text" placeholder="输入新文件夹名称" class="input-field">
+      <button class="btn-secondary" type="submit">添加</button>
+    </form>
+    <details class="details-panel ai-hint">
+      <summary>✨ AI 辅助管理 <span style="float:right;font-size:11px;color:var(--muted)">展开</span></summary>
+      <div class="details-body">
+        <div><strong style="font-size:11px">补全匹配关键词</strong><br/><small>根据当前非空目录中的代表样本生成候选词建议。</small><br/><button>分析并填入</button></div>
+        <div><strong style="font-size:11px">整理子结构建议</strong><br/><small>最多读取每个目录下 12 个样本来给出拆分或迁移建议。</small><br/><button>生成整理建议</button></div>
+      </div>
+    </details>
+
+    <div class="list-gap">
+      <article class="rule-item surface-tile">
+        <div class="rule-header">
+          <div style="display:flex;align-items:center;gap:6px"><span>💻</span><span class="rule-name">work_resources_2026.md.txt.workResources.dev.tools.web_frameworks.react.vue_angular svelte very_long_name_for_demo_overflow_check…?</span></div>
+          <div class="rule-actions"><button>编辑</button><button style="color:var(--danger-text)">删除</button></div>
+        </div>
+        <small class="rule-kws">github · coding-agent · opensource · developer-docs</small>
+      </article>
+      <article class="rule-item surface-tile">
+        <div class="rule-header"><div style="display:flex;align-items:center;gap:6px"><span style="transform:rotate(90deg);display:inline-block">▶</span><span>📚</span><span class="rule-name">阅读</span></div><div class="rule-actions"><button>进入 ▶</button><button>编辑</button><button style="color:var(--danger-text)">删除</button></div></div>
+        <small class="rule-kws">newsletter · blog · article · weekly-read</small>
+      </article>
+      <article class="rule-item surface-tile">
+        <div class="rule-header"><div style="display:flex;align-items:center;gap:6px"><span>🏠</span><span class="rule-name">生活</span></div><div class="rule-actions"><button>编辑</button><button style="color:var(--danger-text)">删除</button></div></div>
+        <small class="rule-kws">shopping · recipe · travel-planning</small>
+      </article>
+    </div>
+    <div style="position:sticky;bottom:0;padding:10px 0;background:linear-gradient(transparent, var(--shell-bg))">
+      <button class="action-primary" disabled style="background:linear-gradient(180deg,#678098,#516477); opacity:.75">暂无修改可应用</button>
+    </div>
+  </section>
+
+  <!-- SETTINGS VIEW -->
+  <section class="view scrollable-pane settings-view hidden">
+    <div class="intro settings-intro">
+      <h1>插件设置</h1>
+      <p>本地关键词分类始终开启；其余功能按需启用即可。</p>
+    </div>
+
+    <section class="group-card">
+      <h3>外观与交互</h3>
+      <div class="setting-row">
+        <div class="label-stack"><span>界面风格预设</span><small>Glass / White / Gray / Parchment</small></div>
+        <div class="select-wrap" style="width:135px"><select><option selected>Glass Light</option><option>White Dark</option><option>Parchment</option></select></div>
+      </div>
+      <div class="setting-row">
+        <div class="label-stack"><span>弹窗尺寸</span><small>宽 × 高，实时生效</small></div>
+        <div style="display:flex;gap:10px;align-items:center"><input type="range" value="360" min="320" max="520" step="20" style="width:90px"/>&nbsp;<output style="font-variant-numeric:tabular-nums">360×560</output></div>
+      </div>
+      <details class="details-panel ai-hint" style="margin-top:8px">
+        <summary style="font-size:11px;font-weight:500">自定义背景图 <span style="color:var(--muted);font-weight:400">&gt;</span></summary>
+        <div class="details-body">
+          <div style="height:96px;border:1px dashed var(--control-line);border-radius:8px;display:grid;place-content:center;color:var(--muted)">JPG / PNG / WebP<br/>拖动选择显示位置</div>
+          <div style="display:flex;gap:6px"><button class="btn-secondary">选择图片</button><button class="btn-secondary">清除图片</button><button class="btn-secondary">居中</button></div>
+        </div>
+      </details>
+    </section>
+
+    <section class="group-card">
+      <div class="setting-row" style="border:none;margin-top:0;padding-top:0;">
+        <div class="label-stack"><span>AI 增强</span><small>Ollama、OpenRouter、OpenAI、DeepSeek 等可选</small></div>
+        <input type="checkbox" class="toggle-checkbox" checked /><!-- toggle checkbox needs fix below --\u003E      </div>
+      <div class="sub-fields" style="opacity:1">
+        <label class="setting-row sub-row"><span>服务提供商</span><div class="select-wrap" style="width:140px"><select><option>DeepSeek</option></select></div></label>
+        <label class="sub-row" style="display:grid;grid-template-columns:1fr auto;align-items:center;"><span>模型名称</span><input type="text" value="deepseek-chat" class="input-field" style="width:150px"/></label>
+        <label class="sub-row" style="display:grid;grid-template-columns:1fr auto;align-items:center;"><span>API Key</span><div style="display:flex;gap:6px"><input type="password" value="sk-xxxxxxxxx" class="input-field" style="width:110px"/><button class="btn-secondary" style="height:32px">测试连接</button></div></label>
+        <label class="indent-check" style="padding-top:6px"><input type="checkbox" class="checkbox" checked /><span>自动使用 AI 优化一次本页结果</span></label>
+        <label class="indent-check"><input type="checkbox" class="checkbox" /><span>允许 AI 在确实无合适类别时新建文件夹</span></label>
+      </div>
+    </section>
+
+    <section class="group-card">
+      <div class="setting-row" style="border:none;margin-top:0;padding-top:0;">
+        <div class="label-stack"><span>浏览器书签集成</span><small>让 SmartFav 与 Chrome/Firefox 书签栏互相同步</small></div>
+        <input type="checkbox" class="toggle-checkbox" checked/>
+      </div>
+      <fieldset class="sub-fields" style="border:none">
+        <legend style="font-size:11px;color:var(--muted);padding-bottom:6px">同步策略</legend>
+        <label class="indent-check"><input type="radio" name="syncMode" class="checkbox" />关闭所有写回和导入</label>
+        <label class="indent-check"><input type="radio" name="syncMode" class="checkbox" checked />双向同步 SmartFav ↔️ 浏览器侧的书签树</label>
+        <label class="indent-check"><input type="radio" name="syncMode" class="checkbox" />自动捕获星标/新加书签到 SmartFav</label>
+
+        <div style="margin-top:8px;display:flex;gap:8px;align-items:center"><span style="font-size:11px;white-space:nowrap">同网址处理:</span><div class="select-wrap"><select style="min-height:30px"><option>覆盖同网址</option><option>始终新增</option></select></div></div>
+        <div style="margin-top:8px;display:flex;gap:8px;">
+          <label class="indent-check"><input type="checkbox" class="checkbox" checked/>整理外部新书签到 SmartFav 根目录下</label>
+        </div>
+        <div style="margin-top:8px;display:flex;gap:8px;"><button class="btn-secondary">立即整理收藏夹</button><button class="btn-secondary" style="color:var(--danger-text)">恢复整理前位置 5 items</button></div>
+        <p class="indented-note">整理只移动不删除原始内容；首次整理前会自动创建还原点。</p>
+      </fieldset>
+    </section>
+  </section>
+
+</main>
+</div>
+<script>
+const views=['home','favorites','categories','settings'];
+const captions={home:'收藏当前网页',favorites:'我的收藏',categories:'分类文件夹',settings:'插件设置'};
+function setView(name){
+ document.querySelectorAll('.controls .btn-pill').forEach(b=>b.classList.remove('active'));
+ event.target.closest('.btn-pill')?.classList.add('active');
+ views.forEach(v=>document.querySelector('.'+v+'-view').classList.toggle('hidden',v!==name));
+ document.getElementById('pageCaption').textContent=captions[name];
+}
+function cycleTheme(){
+ const root=document.documentElement;
+ root.dataset.mode=(root.dataset.mode==='dark'?'':'dark');
+ updateIcon();
+}
+function updateIcon(){ const d=document.documentElement.dataset.mode==='dark'; ['themeBtn','innerThemeBtn'].forEach(id=>document.getElementById(id).textContent=d?'☀️':'🌙'); }
+document.getElementById('themeBtn').addEventListener('click',cycleTheme);
+document.getElementById('innerThemeBtn').addEventListener('click',cycleTheme);
+document.getElementById('settingsHeaderBtn').onclick=e=>{ e.preventDefault(); setView('settings'); };
+// Prevent broken links/form submissions
+['.select-wrap select','.toggle-checkbox','.checkbox'].length && void 0;
+</script>
+</body>
+</html>
