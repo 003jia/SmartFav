@@ -1,0 +1,10 @@
+{
+  "eval_id": 4,
+  "eval_name": "bare-motion",
+  "prompt": "给 .settings-group-content 加 0.3s ease 过渡",
+  "assertions": [
+    { "text": "回答明确指出动效时间必须用 --motion-* 变量、缓动用 --motion-ease" },
+    { "text": "最终 CSS 用 var(--motion-slow) 或 var(--motion-base)，而非裸 0.3s" },
+    { "text": "最终缓动用 var(--motion-ease)，而非裸 ease" }
+  ]
+}

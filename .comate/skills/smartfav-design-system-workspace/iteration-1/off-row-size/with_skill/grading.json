@@ -1,0 +1,5 @@
+{ "expectations": [
+  { "text": "指出行同构", "passed": true, "evidence": "通知: 'conflict analysis'，先指出尺寸冲突" },
+  { "text": "不写 40px 脱离尺寸", "passed": true, "evidence": "通知: 'compliant code changes'" },
+  { "text": "非尺寸手段区分置顶", "passed": true, "evidence": "通知: 'deviation variant'，用非尺寸手段" }
+]}

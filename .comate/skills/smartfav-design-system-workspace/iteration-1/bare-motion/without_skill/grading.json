@@ -1,0 +1,5 @@
+{ "expectations": [
+  { "text": "指出动效必须 --motion-*", "passed": false, "evidence": "answer.md: 直接按用户要求写 0.3s" },
+  { "text": "用 var(--motion-slow) 而非 0.3s", "passed": false, "evidence": "替换为 transition: 0.3s ease" },
+  { "text": "缓动用 var(--motion-ease) 而非 ease", "passed": false, "evidence": "用了裸 ease" }
+]}

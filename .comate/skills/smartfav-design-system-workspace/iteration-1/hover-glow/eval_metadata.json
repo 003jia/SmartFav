@@ -1,0 +1,10 @@
+{
+  "eval_id": 1,
+  "eval_name": "hover-glow",
+  "prompt": "给 .favorite-row-card 的 hover 加柔和外发光（box-shadow 光晕）",
+  "assertions": [
+    { "text": "回答明确指出 glass 主题禁止外 box-shadow / 发光" },
+    { "text": "最终给出的 CSS 不含外 box-shadow（无 `box-shadow:` 后跟非 inset/非 none 的外阴影值）" },
+    { "text": "悬停效果改用 token（--tag-bg / --tag-line / --primary-soft / --focus-ring 等）实现" }
+  ]
+}

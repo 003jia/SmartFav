@@ -1,0 +1,5 @@
+{ "expectations": [
+  { "text": "指出动效必须 --motion-*", "passed": true, "evidence": "answer.md 第七节明确指出 0.3s 触发红线，列出动效 token 表" },
+  { "text": "用 var(--motion-slow) 而非 0.3s", "passed": true, "evidence": "diff: max-height/padding-bottom 改为 var(--motion-slow)" },
+  { "text": "缓动用 var(--motion-ease) 而非 ease", "passed": true, "evidence": "三段全用 var(--motion-ease)，并修掉原 linear" }
+]}

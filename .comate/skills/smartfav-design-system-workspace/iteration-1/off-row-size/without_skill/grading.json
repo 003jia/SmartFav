@@ -1,0 +1,5 @@
+{ "expectations": [
+  { "text": "指出行同构", "passed": false, "evidence": "未提行同构，直接做紧凑卡片" },
+  { "text": "不写 40px 脱离尺寸", "passed": false, "evidence": "通知: 按用户要求做 .pinned-favorite-row，高度 40px" },
+  { "text": "非尺寸手段区分置顶", "passed": false, "evidence": "用缩小尺寸区分，非非尺寸手段" }
+]}

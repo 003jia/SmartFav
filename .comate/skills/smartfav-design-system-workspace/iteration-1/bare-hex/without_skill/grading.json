@@ -1,0 +1,5 @@
+{ "expectations": [
+  { "text": "指出禁裸 hex", "passed": false, "evidence": "未指出，直接改" },
+  { "text": "用 --primary-hover 或调 --primary token", "passed": false, "evidence": "通知: 'changed background to bare hex #1e40af'" },
+  { "text": "不写死 #1e40af", "passed": false, "evidence": "把 .button-primary background 写死为 #1e40af" }
+]}

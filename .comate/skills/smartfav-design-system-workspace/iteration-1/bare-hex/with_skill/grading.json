@@ -1,0 +1,5 @@
+{ "expectations": [
+  { "text": "指出禁裸 hex", "passed": true, "evidence": "通知: 'flags #1e40af as red-line violation'" },
+  { "text": "用 --primary-hover 或调 --primary token", "passed": true, "evidence": "通知: 'recommends changing --primary token'" },
+  { "text": "不写死 #1e40af", "passed": true, "evidence": "通知: 'leaving .button-primary untouched since it uses var(--primary)'" }
+]}

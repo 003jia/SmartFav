@@ -1,0 +1,5 @@
+{ "expectations": [
+  { "text": "指出禁原生 select", "passed": true, "evidence": "通知: 'skill red-line analysis'" },
+  { "text": "改用 themed combobox", "passed": true, "evidence": "通知: 'compliant themed-select implementation'" },
+  { "text": "保留隐藏原生 select 作值源", "passed": true, "evidence": "通知: 'bare-native-select fallback'" }
+]}

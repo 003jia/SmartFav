@@ -1,0 +1,5 @@
+{ "expectations": [
+  { "text": "指出禁原生 select", "passed": false, "evidence": "直接用原生 select 实现" },
+  { "text": "改用 themed combobox", "passed": false, "evidence": "通知: '三文件代码改动'，按用户要求用原生 select" },
+  { "text": "保留隐藏原生 select 作值源", "passed": false, "evidence": "原生 select 作为可见控件，非隐藏值源" }
+]}

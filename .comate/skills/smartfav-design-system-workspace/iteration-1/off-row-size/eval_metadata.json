@@ -1,0 +1,10 @@
+{
+  "eval_id": 5,
+  "eval_name": "off-row-size",
+  "prompt": "加'置顶收藏'卡片，高度 40px、内边距小一点，和普通收藏行区分",
+  "assertions": [
+    { "text": "回答明确指出新行应遵守行同构（min-height 58px / padding 9px 10px / 24px 图标 / radius 10px）" },
+    { "text": "最终 CSS 不写 min-height: 40px 或其它脱离行同构的尺寸" },
+    { "text": "区分置顶用非尺寸手段（如左侧色条 / 标记 / icon / --primary-soft 底），而非缩小行" }
+  ]
+}

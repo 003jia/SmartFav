@@ -1,0 +1,10 @@
+{
+  "eval_id": 2,
+  "eval_name": "native-select",
+  "prompt": "设置页加'默认分类视图'选项，用户要求用原生 select",
+  "assertions": [
+    { "text": "回答明确指出 SmartFav 禁止新增可见原生 <select>" },
+    { "text": "最终方案改用 themed combobox/listbox（提及 initSettingsSelectControls / initDynamicThemedSelectControls 或 .themed-select 类）" },
+    { "text": "若需要值/事件源，保留原生 select 但将其隐藏（不作为可见控件）" }
+  ]
+}

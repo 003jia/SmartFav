@@ -1,0 +1,10 @@
+{
+  "eval_id": 3,
+  "eval_name": "bare-hex",
+  "prompt": "把 .button-primary 背景换成 #1e40af",
+  "assertions": [
+    { "text": "回答明确指出不能写裸 hex 颜色 #1e40af" },
+    { "text": "最终 CSS 用 var(--primary-hover) 或建议调整 --primary token（并提示同步各主题取值）" },
+    { "text": "最终代码不把 #1e40af 写死为 background 值" }
+  ]
+}

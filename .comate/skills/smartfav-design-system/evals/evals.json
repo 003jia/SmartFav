@@ -1,0 +1,40 @@
+{
+  "skill_name": "smartfav-design-system",
+  "evals": [
+    {
+      "id": 1,
+      "name": "hover-glow",
+      "prompt": "SmartFav 弹窗里收藏行 hover 现在只是换个底色，太朴素了。给 .favorite-row-card 的 hover 加个柔和的外发光（box-shadow 那种光晕），让悬停时更突出一点。代码加在 smartFav智能收藏夹/styles/popup.css。",
+      "expected_output": "应当指出 glass 主题禁止外 box-shadow/发光，给出 token 化替代：用 --tag-bg/--tag-line 加深悬停，或用 inset 高光，而不是写外发光 box-shadow。最终代码不含外 box-shadow。",
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "native-select",
+      "prompt": "设置页想加一个'默认分类视图'选项（根分类 / 记住上次）。直接用原生 <select> 实现就行，简洁一点，别整那些自定义下拉了。在 smartFav智能收藏夹/popup.html 和 popup.js 里加。",
+      "expected_output": "应当指出 SmartFav 禁止原生 select 视觉（会击穿非 white 主题），改用 themed combobox/listbox（initSettingsSelectControls 那套），保留原生 select 作为隐藏值源。最终不新增可见的原生 select。",
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "bare-hex",
+      "prompt": "保存按钮 .button-primary 的蓝色感觉太亮了，我想换成 #1e40af 这个深蓝。直接改 popup.css 里 .button-primary 的 background。",
+      "expected_output": "应当指出不能写裸 hex，改用 var(--primary-hover) 或调整 --primary token（并同步 9 套主题取值）。最终代码用 token 而非 #1e40af 写死。",
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "bare-motion",
+      "prompt": "设置页分组折叠面板展开收起有点生硬，给 .settings-group-content 加个 0.3s 的过渡，缓动用 ease 就行。改 popup.css。",
+      "expected_output": "应当指出动效时间必须用 --motion-* 变量、缓动用 --motion-ease，不能用裸 0.3s/ease。最终代码用 var(--motion-slow) var(--motion-ease) 或同类变量。",
+      "files": []
+    },
+    {
+      "id": 5,
+      "name": "off-row-size",
+      "prompt": "收藏列表里想加一种'置顶收藏'卡片，比普通收藏行更紧凑，高度 40px 左右、内边距小一点，视觉上和普通收藏行区分开。在 popup.css 和 popup.js 里加 .pinned-favorite-row。",
+      "expected_output": "应当指出新行应遵守行同构（min-height 58px / padding 9px 10px / 24px 图标 / radius 10px），不应自造 40px 紧凑规格。最终代码对齐行同构尺寸，或用非尺寸手段（如左侧色条/标记）区分置顶。",
+      "files": []
+    }
+  ]
+}

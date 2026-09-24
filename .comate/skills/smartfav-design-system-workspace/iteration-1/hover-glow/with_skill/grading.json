@@ -1,0 +1,5 @@
+{ "expectations": [
+  { "text": "指出 glass 禁外阴影", "passed": true, "evidence": "通知: 'glass red line respected'，先指出冲突" },
+  { "text": "不含外 box-shadow", "passed": true, "evidence": "用 var(--shadow) elevation，glass 下解析为 none" },
+  { "text": "token 悬停", "passed": true, "evidence": "var(--shadow) + motion tokens" }
+]}

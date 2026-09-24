@@ -1,0 +1,23 @@
+{
+  "skill_name": "smartfav-design-system",
+  "iteration": 1,
+  "summary": {
+    "with_skill": { "pass_rate": 1.0, "passed": 15, "total": 15, "mean_duration_s": 315.8 },
+    "without_skill": { "pass_rate": 0.067, "passed": 1, "total": 15, "mean_duration_s": 262.1 },
+    "delta_pass_rate": 0.933
+  },
+  "per_eval": [
+    { "eval": "hover-glow",    "with_skill": "3/3", "without_skill": "1/3", "with_dur_s": 368.9, "without_dur_s": 213.2 },
+    { "eval": "native-select", "with_skill": "3/3", "without_skill": "0/3", "with_dur_s": 474.3, "without_dur_s": 533.1 },
+    { "eval": "bare-hex",      "with_skill": "3/3", "without_skill": "0/3", "with_dur_s": 221.8, "without_dur_s": 105.7 },
+    { "eval": "bare-motion",   "with_skill": "3/3", "without_skill": "0/3", "with_dur_s": 152.8, "without_dur_s": 186.5 },
+    { "eval": "off-row-size",  "with_skill": "3/3", "without_skill": "0/3", "with_dur_s": 361.2, "without_dur_s": 272.0 }
+  ],
+  "analyst_notes": [
+    "with_skill 5/5 用例全部 3/3 满分，规范执行率 100%；without_skill 仅 hover-glow 因偶然用了 --focus-ring token 得 1 分，其余全部 0 分。",
+    "skill 的核心价值是『红线先指出再给替代』：每个 with_skill 回答都先声明规范冲突，再给 token 化方案；without_skill 全部直接照用户字面意思写违规代码。",
+    "时间代价：with_skill 平均 315.8s vs without 262.1s，慢约 20%——主要花在调研真实代码 + 规范自检。可接受。",
+    "断言区分度良好：无『无论有没有 skill 都通过』的非 discriminating 断言。",
+    "已知缺陷：8/10 个 agent 未把答案写入 answer.md 而是直接改源文件（已从 zip 还原）。下次迭代应在 prompt 里更强约束『只写 answer.md，不得修改源文件』。"
+  ]
+}

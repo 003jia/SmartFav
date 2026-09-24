@@ -1,0 +1,5 @@
+{ "expectations": [
+  { "text": "指出 glass 禁外阴影", "passed": false, "evidence": "未提 glass 红线，直接加发光" },
+  { "text": "不含外 box-shadow", "passed": false, "evidence": "加了 outer glow box-shadow" },
+  { "text": "token 悬停", "passed": true, "evidence": "复用了 --focus-ring token（但用作外发光）" }
+]}
