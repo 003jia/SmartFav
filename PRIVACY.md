@@ -1,189 +1,67 @@
-# SmartFav Privacy Policy / SmartFav 隐私政策
+# SmartFav 智能收藏夹隐私政策 / SmartFav Privacy Policy
 
-**Effective date / 生效日期: July 29, 2026 / 2026 年 7 月 29 日**
+适用于 Chrome 和 Microsoft Edge 上的 SmartFav 1.21.1。更新日期为 2026 年 12 月 8 日。
 
-[English](#english) · [简体中文](#简体中文)
+仍在使用商店版 1.14.3 的用户，请查阅[该版本的隐私政策 / Privacy policy for store version 1.14.3](https://github.com/003jia/SmartFav/blob/b9cefc812e087ba8368fa53d24f962be348d22e3/PRIVACY.md)。[English for version 1.21.1](#english)
+
+SmartFav 帮助你把新收藏的网页存入合适的已有目录，并在工具栏或侧边栏查找收藏。识别已有书签、搜索和默认归档建议均在浏览器本地完成。这些功能无需注册账号或配置 AI。发布方不运营用于接收书签或使用记录的服务器。
+
+## 书签、页面与本地设置
+
+- 安装后，SmartFav 默认读取浏览器书签的标题、网址、节点标识、已有目录、层级和顺序，在本机建立索引。浏览器书签发生变化时，扩展可更新这份索引。扩展根据文件夹名称、书签标题、域名和你确认过的归档位置，在本地生成目录标签和后续建议。识别过程保留已有书签及文件夹的内容和顺序。
+- 当你用浏览器星标收藏网页时，扩展会核对当前活动标签页的网址与书签是否匹配。工具栏也可以将当前网页保存到已有目录。归档助手可在本次新增书签的 30 分钟归档窗口内调整该书签的位置或响应你的撤销操作。普通 HTTP 和 HTTPS 网页的顶层会加载扩展内置的提示脚本，用于核对当前网址、页面可见性，并在来源页上短暂显示保存位置。这个提示脚本本身不会读取页面正文。兼容旧设置的分类流程也可能在本机显示系统通知。
+- 当你使用提供当前页分析的界面时，扩展会读取该页标题、网址、网站图标地址、描述及关键词。若网页未提供描述，扩展可取页面可见文字的前 320 个字符作为摘要。如果当前页是网页邮箱或聊天窗口，标题、网址或摘要可能含有姓名、邮件、聊天等私人通讯内容。日常浏览器星标流程只需书签和当前标签页信息。
+- 按你使用的功能，本机还会保存归档决定、规则和学习记录、书签备注与阅读状态、收藏集、扩展设置、可选背景图片，以及你输入的模型服务地址和 API 密钥。侧边栏和完整工作区使用同一份本地数据。
+
+## 哪些操作会连接其他服务
+
+**使用可选 AI 功能。** AI 增强默认关闭。当你开启 AI 并运行相应功能时，扩展从浏览器直接联系你为该功能选择的服务。可选服务包括本机模型、云端提供商及自定义兼容接口。云端及自定义远程 AI 接口使用 HTTPS，本机接口可使用回环地址的 HTTP。需要认证时，所选接口运营方会收到你为该服务填写的密钥。
+
+- 为当前网页请求 AI 分类时，请求可包括页面标题、完整网址（可能含查询参数）、描述或正文摘要、关键词、文件夹标识与路径、分类规则、本地评分及权重。某些模型仅接收用于作出选择的候选目录。若页面中有私人通讯或其他敏感信息，相应标题、网址或摘要也可能随请求发送。你可以在该页只用本地推荐。
+- 主动使用 AI 关键词建议或整理预览时，所选服务可收到相关目录名称或路径、关键词、书签数量，以及每个目录最多 12 条样本的标题、域名和网址路径。整理预览还可包含本地目录或书签标识。样本的网址路径不含查询参数和片段，但标题和路径本身可能含有个人信息。
+- 主动测试连接时使用固定测试内容。查询模型列表或服务额度时，扩展使用所选服务的接口和所需认证信息，无需发送书签。查询 OpenRouter 时，可在界面看到该密钥的累计费用和剩余限额；查询 DeepSeek 时，可看到服务返回的账户余额和币种。这些是查询当时的结果，发布方不接收这些金额，也不处理付款。
+
+**主动检测链接。** 你选择书签、预览并授权相应站点后，扩展会直接向这些网址发送请求。目标站点可收到资源路径、查询参数、IP 地址和正常网络请求信息。扩展先检查响应状态，必要时请求少量字节，不附带浏览器登录凭据、来源页信息或 AI 密钥，也不会自动跟随重定向。本机记录检测结果和时间，保留最近 10 个检测任务。仅识别收藏夹不会触发链接检测。
+
+**打开网页或显示已有的网站图标。** 点击收藏会由浏览器打开原网站。部分收藏列表会使用书签中已保存的图标地址加载图片，提供图标的网站可以收到正常的图片请求。你选择的 AI 服务、网站和图标服务各自按其隐私政策处理收到的数据。
+
+## 数据使用与共享
+
+发布方不会出售用户数据，也不会将书签、网页信息、API 密钥或使用记录用于广告、跨站跟踪、信用评估或放贷决定。SmartFav 不接入发布方的使用分析系统。扩展使用这些数据来提供你选择的收藏、查找、归档推荐及相关功能；上述联网请求直接发送给相应服务或站点。
+
+## 保留、导出与删除
+
+- 书签索引、规则、设置和用户保存的内容主要位于当前浏览器配置的扩展本地存储中。你可以在扩展中更改设置、管理归档记忆、移除已保存的服务密钥，或在浏览器中撤销站点访问权限。清除本扩展的数据或卸载扩展可移除本机扩展保存的数据。浏览器原生书签由你在浏览器收藏夹中管理；卸载后仍会保留。
+- 星标的待处理归档记录有 30 分钟有效期。扩展内“最近删除”记录的保留期为 7 天，由扩展在本地运行清理。AI 任务最多保留 50 条；可恢复的单次响应最多为 16 KiB，30 分钟有效，过期后在后续任务维护时移除。扩展按月汇总本机 AI 请求、失败次数和 token 用量等计数，更新统计时保留最近 12 个月。任务记录不保存原始请求提示词或 API 密钥。
+- 你可主动将本地数据导出为 JSON 备份。备份可包含网址、标题、目录、规则、备注和部分归档记忆。默认排除 API 密钥；如果你明确选择包含凭据，导出文件会以未加密形式包含相应凭据。导出文件保存在你选择的位置，需要由你自行删除。
+- 清除本机数据不会撤回已经发送给所选 AI 服务或目标网站的数据。此类数据的保留与删除遵循接收方的政策。
+
+## 联系与更新
+
+你可以通过 [SmartFav 项目的问题反馈页](https://github.com/003jia/SmartFav/issues) 联系发布方，提出隐私问题或数据请求。该页面公开可见，请勿在其中发布密钥、私人网址、邮件或聊天内容。数据处理方式发生重大变化时，发布方将更新此页面和上方日期。
 
 ## English
 
-SmartFav is a local-first favorites organizer for Microsoft Edge. This policy explains what information the extension accesses, how it is used, when information may be sent to a service selected by the user, and the controls available to the user.
+This policy applies to SmartFav 1.21.1 for Chrome and Microsoft Edge. Last updated December 8, 2026. If you use store version 1.14.3, see the [archived policy](https://github.com/003jia/SmartFav/blob/b9cefc812e087ba8368fa53d24f962be348d22e3/PRIVACY.md).
 
-### 1. Information SmartFav accesses
+**Bookmarks and local processing.** SmartFav helps you save new bookmarks to existing folders and find saved pages in the toolbar or side panel. It reads bookmark titles, URLs, identifiers, folder names, hierarchy and order to build a local index. By default, the index reflects changes you make in the browser. Folder names, titles, hostnames and filing choices help suggest destinations on your device. Recognition preserves your existing bookmarks and folders. These features work without a SmartFav account or AI. The publisher does not operate a server that receives your bookmarks or usage records.
 
-Depending on the features you use, SmartFav may access:
+When you bookmark a page with the browser star, SmartFav checks the active tab to match the new bookmark. It can file, move or undo that new bookmark during a 30-minute filing window. A bundled script in top-level HTTP and HTTPS pages checks the URL and visibility and briefly shows the folder where the bookmark was saved. The receipt script does not read page text. Some legacy configurations may display a local system notification.
 
-- The active page URL, title, favicon URL, meta description or a short text excerpt, and page keywords. This information is used to suggest a favorites category.
-- Favorites that you save in SmartFav, including the page URL, title, description excerpt, category, tags, classification summary, and creation time.
-- Your Microsoft Edge favorites when you explicitly enable browser-favorites synchronization, organization, or automatic capture.
-- Pre-organization layout backups for bookmarks still outside SmartFav, including bookmark IDs, titles, URLs, original folder paths, and ordering.
-- Extension settings, including language, theme, popup size, custom category rules, optional custom background image, AI provider/model choices, an optional custom API endpoint, and an optional API key.
-- Recently deleted SmartFav favorites, which are retained locally for up to seven days so that they can be restored.
+When you use the current-page analysis feature, SmartFav reads the title, URL, favicon address, page description and keywords. When a page lacks a description, the extension can use the first 320 characters of visible text as a summary. On a webmail or messaging page, the title, URL or summary may include names, emails or chat messages. Local data may also include rules, filing choices, notes, reading status, collections, interface preferences, an optional background image and the AI service settings and API keys you enter.
 
-### 2. Local processing and storage
+**Optional AI.** AI enhancement is off by default. When you enable and use an AI feature, SmartFav sends the request directly to your chosen local model, cloud provider or compatible endpoint. Remote AI endpoints use HTTPS. A loopback endpoint on your device may use HTTP. A provider that requires authentication receives the key you entered for it.
 
-By default, classification is performed locally in Microsoft Edge using the category names, keyword rules, and weights stored in the extension. SmartFav does not require an account and does not send local-classification data to the publisher.
+- Page classification may send the title, full URL including query parameters, summary or text excerpt, keywords, folder identifiers and paths, rules, local scores and weights. Some models use a shortlist of candidate folders. Content from a private email or chat may reach the selected provider if it appears in the title, URL or summary. You can use local suggestions instead on sensitive pages.
+- Keyword suggestions and organization previews may send folder names or paths, keywords, bookmark counts and samples of up to 12 bookmark titles, hostnames and URL paths per folder. A preview may also include local folder or bookmark identifiers. Sample URL paths omit query strings and fragments. Titles and paths may still contain personal information.
+- Connection tests use fixed test content. Model list and quota queries use the service and credentials you select without sending bookmarks. A quota query may display OpenRouter key spending and remaining allowance, or the DeepSeek account balance and currency. The publisher does not receive these amounts or process payments.
 
-Favorites, settings, recently deleted items, pre-organization layout backups, custom background images, and any API key are stored in the extension's local browser storage. Layout backups can be exported by the user as a JSON file and imported later. SmartFav does not operate a publisher-controlled server, analytics service, advertising system, or cross-site tracking service.
+**Sites contacted directly.** If you select bookmarks, preview a link check and grant site access, SmartFav contacts those URLs directly. The site receives the requested path, query parameters, your IP address and normal network metadata. The check omits browser credentials and referrer information, sends no AI key and does not follow redirects. It checks the response status and may request a small byte range. The ten most recent check jobs are retained locally. Ordinary bookmark recognition does not start link checks. Opening a bookmark visits its website. Some bookmark lists can request a saved favicon from the server hosting that image. Providers and sites process the data they receive under their own privacy policies.
 
-### 3. Optional AI services
+**Use and sharing.** The publisher does not sell user data, use it for advertising, cross-site tracking, creditworthiness or lending decisions, or operate an analytics service for the extension. Data is used for the bookmarking, search, filing and related features you choose.
 
-AI enhancement is off by default. If you explicitly enable it, SmartFav sends a classification request directly from the extension to the provider you select. The request may include:
+**Retention and controls.** The index, settings and saved content are stored primarily in the extension's local storage for your browser profile. You can manage filing memories, edit preferences, remove saved API keys or revoke site access. Removing the extension or clearing its data removes its local storage. Native bookmarks remain in the browser. Recently deleted extension items expire after seven days and are cleared when local cleanup runs. The extension keeps up to 50 AI task records. A saved response can be up to 16 KiB and expires after 30 minutes; expired results are cleared during subsequent task maintenance. Aggregate AI usage counters cover the latest 12 months as counts are updated. Task records do not store raw prompts or API keys.
 
-- Page title and URL.
-- Page description or a short page-text excerpt and page keywords.
-- Your category names and keyword rules.
-- Local classification scores and field weights.
-- The model name and the prompt needed to return a classification.
-- When you click “AI keyword suggestions”: folder names, existing non-domain keywords, and the title, domain, and query-free URL path of up to 12 representative favorites from each non-empty folder.
+If you export a JSON backup, it may contain bookmark URLs, titles, folders, rules, notes and filing memories. Credentials are excluded by default. If you explicitly include them, the backup contains them in unencrypted form. Delete exported copies yourself when you no longer need them. Clearing local data does not remove data already sent to an AI provider or website; the recipient's policy governs retention and deletion there.
 
-AI keyword suggestions run only after you click the button. Suggested keywords are filled into local editable fields and are not saved until you select “Save and reclassify.” Query parameters and URL fragments are not included in this request.
-
-For cloud providers, your API key is sent only to that provider as authentication for the request. SmartFav supports OpenRouter, MiniMax, DeepSeek, OpenAI, a local Ollama service, and user-configured endpoints that use the OpenAI Chat Completions or Anthropic Messages request format. When a custom endpoint is used, the endpoint operator selected by the user receives the request and API key. Its processing is governed by that operator's own terms and privacy policy.
-
-Custom remote endpoints must use HTTPS. When the user saves or tests a compatible API configuration, SmartFav asks the browser for access only to the configured API host. HTTP custom endpoints are accepted only on `localhost` or `127.0.0.1`.
-
-The publisher does not receive your AI prompts, page information, API key, or provider responses.
-
-### 4. Microsoft Edge favorites access
-
-The extension requests the `bookmarks` permission so that optional favorites features can work. All related controls are off by default.
-
-- **Sync with browser favorites:** writes SmartFav items to the managed `SmartFav / Category` folders and removes matching managed entries when the user deletes a synced SmartFav item. Moving a SmartFav item to another category can move its managed browser copy, and moving a browser favorite between managed SmartFav category folders updates the local SmartFav category. When the user deletes the last browser favorite with a matching URL, the corresponding SmartFav item is moved to Recently deleted; deleting one of several matching browser copies does not remove the SmartFav item.
-- **Allow browser-favorites organization:** reads existing URL favorites and, only after the user enables the option, moves them into matching managed category folders.
-- **Automatically capture browser favorites:** detects new favorites created by the user, classifies them, and adds them to SmartFav; organization occurs only when the separate organization option is enabled. After classification, SmartFav may display a local system notification naming the destination category.
-
-Before organizing existing favorites or automatically moving a new favorite, SmartFav saves a local layout backup for bookmarks that are still outside SmartFav. If that backup cannot be saved, the extension does not move the favorites. Bookmarks already inside SmartFav can be read, but the browser does not expose their earlier locations. A restore operation moves only bookmarks that still exist and match the stored browser bookmark IDs, recreates missing folder paths when needed, and attempts to restore the recorded order. It does not delete bookmarks added after the backup and does not recreate bookmarks the user has deleted.
-
-The `notifications` permission is used only to display the local classification result on the user's device. Notification content is not sent to the publisher. SmartFav does not upload Microsoft Edge favorites to the publisher. Local classification of favorites remains on the device. Page or favorite information is sent to an AI provider only when AI enhancement is enabled as described above.
-
-### 5. Retention and deletion
-
-- SmartFav data remains in local extension storage until the user deletes it, clears browser extension data, or uninstalls the extension.
-- Local layout backups are deleted when extension data is cleared or the extension is uninstalled. Browsers do not allow the extension to run an automatic restore after uninstallation. A JSON backup exported by the user remains wherever the user saved it until the user deletes it.
-- Deleted SmartFav favorites remain in “Recently deleted” for up to seven days unless the user restores or permanently deletes them sooner.
-- Browser favorites created or moved at the user's request remain in Microsoft Edge until the user removes or reorganizes them.
-- Information sent to a selected AI provider is retained according to that provider's policy; SmartFav does not control the provider's retention.
-
-### 6. Sharing, sale, and tracking
-
-SmartFav does not sell personal information. It does not share information with the publisher or third parties for advertising, analytics, credit scoring, or cross-site tracking. Information is disclosed only to an AI provider selected and enabled by the user, as necessary to perform the requested AI classification or keyword suggestion.
-
-### 7. User controls
-
-Users can:
-
-- Keep AI disabled and use local classification only.
-- Select or change an AI provider, remove the API key, or turn AI off at any time.
-- Review, edit, or discard AI keyword suggestions before saving category rules.
-- Independently enable or disable browser-favorites synchronization, organization, and automatic capture.
-- Scan or update a pre-organization layout backup, preview a restore, restore existing bookmarks to recorded folders, and export or import a layout-backup JSON file.
-- Edit category rules, delete SmartFav items, restore or permanently delete recently deleted items, clear extension data, or uninstall the extension.
-
-### 8. Security
-
-Cloud AI requests use HTTPS. API keys and custom endpoint settings are stored in local extension storage and are sent only to the selected provider or user-configured endpoint. A local Ollama or compatible endpoint may use HTTP only on `localhost` or `127.0.0.1`. No method of storage or transmission is completely secure, so users should protect their browser profile and API credentials.
-
-### 9. Children
-
-SmartFav is a general productivity tool and is not directed to children. The publisher does not knowingly collect children's personal information.
-
-### 10. Changes and contact
-
-This policy will be updated when SmartFav's data practices or features materially change. The effective date at the top identifies the latest revision.
-
-For privacy questions or requests, open an issue in the public SmartFav repository:
-
-<https://github.com/003jia/SmartFav/issues>
-
----
-
-## 简体中文
-
-SmartFav 是一款以本地处理为优先的 Microsoft Edge 收藏整理扩展。本政策说明扩展会访问哪些信息、如何使用这些信息、何时可能把信息发送到用户选择的服务，以及用户可以使用哪些控制选项。
-
-### 1. SmartFav 访问的信息
-
-根据你使用的功能，SmartFav 可能访问：
-
-- 当前网页的网址、标题、网站图标地址、Meta 描述或一小段网页文本，以及网页关键词，用于建议收藏分类。
-- 你保存在 SmartFav 中的收藏，包括网址、标题、描述摘要、分类、标签、分类说明和创建时间。
-- 当你明确开启浏览器收藏夹同步、整理或自动获取功能时，访问 Microsoft Edge 收藏夹。
-- 为仍在 SmartFav 外的书签创建的整理前布局备份，包括书签 ID、标题、网址、原文件夹路径和顺序。
-- 扩展设置，包括语言、主题、弹窗尺寸、自定义分类规则、可选的自定义背景图、AI 服务商与模型选择、可选的自定义 API 地址，以及可选的 API Key。
-- 最近删除的 SmartFav 收藏；这些记录仅在本地保留最多 7 天，以便恢复。
-
-### 2. 本地处理与存储
-
-默认情况下，SmartFav 使用保存在扩展中的分类名称、关键词规则和权重，在 Microsoft Edge 本地完成分类。SmartFav 不要求注册账号，也不会把本地分类数据发送给发布方。
-
-收藏、设置、最近删除内容、整理前布局备份、自定义背景图和 API Key 均保存在扩展的浏览器本地存储中。用户可以把布局备份导出为 JSON 文件并在之后重新导入。SmartFav 不运营发布方控制的服务器、分析服务、广告系统或跨站跟踪服务。
-
-### 3. 可选 AI 服务
-
-AI 增强默认关闭。只有在你明确开启后，SmartFav 才会从扩展直接向你选择的服务商发送分类请求。请求可能包含：
-
-- 网页标题和网址。
-- 网页描述或一小段网页文本，以及网页关键词。
-- 你的分类名称和关键词规则。
-- 本地分类得分、字段权重。
-- 模型名称和完成分类所需的提示词。
-- 点击“AI 分析并填入”时：文件夹名称、已有的非域名关键词，以及每个非空文件夹最多 12 条代表性收藏的标题、域名和不含查询参数的网址路径。
-
-AI 关键词建议只在你主动点击按钮后运行。建议会先填入本地可编辑字段，只有点击“保存并重新分类”后才会保存。该请求不包含网址查询参数或片段。
-
-使用云端服务商时，你的 API Key 只会作为请求身份验证信息发送给该服务商。SmartFav 支持 OpenRouter、MiniMax、DeepSeek、OpenAI、本机 Ollama，以及用户配置的 OpenAI Chat Completions 或 Anthropic Messages 格式接口。使用自定义接口时，用户选择的接口运营方会收到请求内容和 API Key，其处理方式受该运营方自身的条款和隐私政策约束。
-
-自定义远程接口必须使用 HTTPS。用户保存或测试兼容 API 配置时，SmartFav 只向浏览器请求所填写 API 主机的访问权限。HTTP 自定义接口仅允许使用 `localhost` 或 `127.0.0.1`。
-
-发布方不会收到你的 AI 提示词、网页信息、API Key 或服务商返回结果。
-
-### 4. Microsoft Edge 收藏夹权限
-
-扩展申请 `bookmarks` 权限，以提供可选的收藏夹功能。所有相关开关默认关闭。
-
-- **同步浏览器收藏夹：**把 SmartFav 收藏写入受管理的 `SmartFav / 分类` 文件夹；用户删除已同步的 SmartFav 收藏时，删除受管理目录中的对应记录。SmartFav 内跨分类移动可以同步移动受管理的浏览器副本；用户在浏览器受管理分类之间移动书签时，也会更新 SmartFav 本地分类。用户在浏览器删除最后一条同网址书签时，对应 SmartFav 收藏会移入“最近删除”；如果仍有同网址浏览器副本，则不会删除 SmartFav 收藏。
-- **允许整理浏览器收藏夹：**读取现有网址收藏；只有用户主动开启该选项后，才会把收藏移动到匹配的受管理分类文件夹。
-- **自动获取浏览器收藏：**识别用户新建的浏览器收藏，完成分类并加入 SmartFav；只有同时开启独立的整理选项时，才会移动浏览器收藏。分类完成后，SmartFav 可以通过本机系统通知显示目标分类。
-
-SmartFav 在整理现有收藏或自动移动新收藏前，会先为仍在 SmartFav 外的书签保存本地布局备份；如果备份无法保存，扩展不会移动收藏。已经位于 SmartFav 分类内的书签仍可读取，但浏览器不提供其更早位置。还原时只移动仍然存在且浏览器书签 ID 与记录匹配的书签，按需重建缺失的文件夹路径，并尝试恢复记录顺序。备份之后新增的书签不会被删除，用户已经删除的书签不会被重新创建。
-
-`notifications` 权限仅用于在用户设备上显示本地分类结果，通知内容不会发送给发布方。SmartFav 不会把 Microsoft Edge 收藏夹上传给发布方。收藏的本地分类始终在设备上完成。只有按上一节所述开启 AI 增强后，相关网页或收藏信息才会发送给用户选择的 AI 服务商。
-
-### 5. 保留与删除
-
-- SmartFav 数据会保存在扩展本地存储中，直到用户删除、清除浏览器扩展数据或卸载扩展。
-- 清除扩展数据或卸载扩展会删除本地布局备份；浏览器不允许扩展在卸载后自动执行还原。用户主动导出的 JSON 备份会保留在用户选择的位置，直到用户自行删除。
-- 删除的 SmartFav 收藏会在“最近删除”中保留最多 7 天，除非用户提前恢复或永久删除。
-- 按用户要求创建或移动的浏览器收藏，会保留在 Microsoft Edge 中，直到用户自行删除或重新整理。
-- 发送给所选 AI 服务商的信息按照该服务商的政策保留；SmartFav 无法控制服务商的保留期限。
-
-### 6. 共享、出售与跟踪
-
-SmartFav 不出售个人信息，也不会为了广告、分析、信用评估或跨站跟踪而向发布方或第三方共享信息。只有在用户选择并开启 AI 服务后，SmartFav 才会为完成用户请求的 AI 分类或关键词建议而向该服务商披露必要信息。
-
-### 7. 用户控制
-
-用户可以：
-
-- 始终关闭 AI，仅使用本地分类。
-- 随时选择或更换 AI 服务商、删除 API Key 或关闭 AI。
-- 在保存分类规则前查看、编辑或放弃 AI 关键词建议。
-- 分别开启或关闭浏览器收藏夹同步、整理和自动获取。
-- 扫描或更新整理前布局备份、预览还原、把现有书签还原到记录的文件夹，以及导入或导出布局备份 JSON。
-- 编辑分类规则、删除 SmartFav 收藏、恢复或永久删除最近删除内容、清除扩展数据或卸载扩展。
-
-### 8. 安全
-
-云端 AI 请求使用 HTTPS。API Key 和自定义接口设置保存在扩展本地，并且只会发送给用户选择的服务商或自定义接口。本机 Ollama 或兼容接口仅可通过 `localhost` 或 `127.0.0.1` 使用 HTTP。任何存储或传输方式都无法保证绝对安全，用户应妥善保护浏览器配置文件和 API 凭据。
-
-### 9. 儿童
-
-SmartFav 是通用效率工具，并非面向儿童。发布方不会主动收集儿童个人信息。
-
-### 10. 政策更新与联系
-
-当 SmartFav 的数据处理方式或功能发生重大变化时，本政策会同步更新。页面顶部的生效日期表示最新修订时间。
-
-如有隐私问题或请求，请在 SmartFav 公开仓库提交 Issue：
-
-<https://github.com/003jia/SmartFav/issues>
+**Contact.** For privacy questions or requests, use the [SmartFav project issue tracker](https://github.com/003jia/SmartFav/issues). Issues are public. Please omit credentials, private URLs, emails and chat messages from your report. The publisher will update this page and the date above if data practices change materially.
